@@ -218,6 +218,11 @@ These protect real people's faces and personal data. They outrank convenience an
 
 ## 8. Windows & toolchain pitfalls (learned the hard way)
 
+- **CRLF from Python on Windows:** `Path.write_text()` and `open(..., "w")` translate `
+` to `
+`.
+  When a script writes repo files, pass `newline="
+"`. (`.gitattributes` normalizes on commit anyway.)
 - **Encoding:** set `PYTHONUTF8=1` for engine processes. Open text files with `encoding="utf-8"`.
   Polish diacritics in paths (`Pulpit`, `Dokumenty`) must work, so test with a path containing `ą ę ś`.
 - **Paths with spaces** must be quoted in PowerShell. In Electron, spawn with an args array and
@@ -251,6 +256,8 @@ These protect real people's faces and personal data. They outrank convenience an
 - Repository: GitHub, with CI on GitHub Actions (`windows-latest`).
 - **One task = one branch = one PR**: branch `t/<task-id>-<slug>` (e.g. `t/E4.2-totp-enroll`),
   Conventional Commits with the task ID in the subject (`feat(auth): E4.2 TOTP enrollment with QR`).
+  **Exception:** when a chain of dependent tasks from one epic is done in a single session (the human
+  can't merge in between), use one epic branch `t/<epic>-<slug>` with **one commit per task**.
 - Commit once checks are green. Push the branch and open a PR with `gh pr create`. The PR body
   links the task and lists the verified DoD items. **The human merges.** Never push to `main`,
   never force-push shared branches, never rewrite history, never use `--no-verify`.
