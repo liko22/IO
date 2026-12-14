@@ -1,0 +1,379 @@
+# TODO — RW Anonimizator
+
+**Current milestone:** M1 "Foundations + first anonymization pass". **Deadline: Thu 17.12.2026.**
+**Feature freeze:** Thu 17.12 12:00. After that only fixes, the demo script and docs.
+
+Agents: follow [AGENTS.md](AGENTS.md) §5. Take the **first unblocked task in the Execution order
+(§3)**. Every task also has to meet the global DoD in AGENTS.md §11.
+
+Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why) · `(needs human)` = an
+agent can't verify it.
+Priority: **P0** = required for the milestone item to count · **P1** = should have, can slip to the next
+milestone · **P2** = only if ahead of schedule.
+
+---
+
+## 1. Milestone scope (from the course requirements)
+
+| # | Requirement (original wording) | Epic |
+|---|---|---|
+| 1 | Wstępna implementacja interfejsu (szkielet UI) | E1 |
+| 2 | Import i walidacja plików wejściowych (MP4, MOV, MP3 oraz założenia formatowe/parametryczne) wraz ze wstępną obsługą danych/wzorców reportera | E5 |
+| 3 | Wersja robocza bazy danych (SQLite) pod przechowywanie danych użytkowników | E2 |
+| 4 | Mechanizm logowania oraz dodawania nowych użytkowników z obsługą ich ról/stanowisk | E3 |
+| 5 | Wstępne wdrożenie 2FA (TOTP) – 6-znakowe kody z klucza/seedu przekazywanego na urządzenie mobilne przez kod QR | E4 |
+| 6 | Wstępna obsługa potoku wideo i audio (biblioteka FFmpeg) | E6 |
+| 7 | Pierwsza wersja modułu analizy, wykrywania i blurowania twarzy | E7 |
+| 8 | Wstępna analiza dźwięku – maskowanie wypowiadanych danych wrażliwych (sygnał „beep”) | E9 |
+| 9 | Nieuwzględnianie reportera w procesie pseudonimizacji na podstawie zaimportowanego zdjęcia | E8 |
+
+E0 (foundation) and E10 (integration + demo) are what make 1–9 demonstrable.
+
+---
+
+## 2. Decisions (binding — these override the PLAN where they differ)
+
+| ID | Decision | Source |
+|---|---|---|
+| D1 | Greenfield repo in `io_pseudonimizer`. `io-projekt2` is a **read-only reference**: read it, don't copy whole files from it. | user |
+| D2 | University project. Licensing is pragmatic: **non-commercial model weights are allowed** (flagged in LICENSES.md). Ask before adding any GPL/AGPL *code*. | user |
+| D3 | Stack: Electron + React 19 + TS ↔ Python 3.12 FastAPI engine on 127.0.0.1 (PLAN §2–3). | user |
+| D4 | Execution: one human reviewer + sequential AI agents. One task per branch/PR, and the human merges. | user |
+| D5 | **SQLCipher from day one** (`sqlcipher3-wheels` + SQLAlchemy 2 + Alembic). The DB key lives in the Windows Credential Manager via `keyring`. | user |
+| D6 | **Default face mask = strong Gaussian blur + noise** (radius proportional to face size, on an elliptical region). Pixelation is backlog (B15). | user |
+| D7 | Reporter registration needs **≥1 photo**, more optional. Matching is tuned for **zero false accepts**: when unsure, the person gets blurred. | user |
+| D8 | **3 roles:** `ADMIN`, `EDITOR` (Redaktor), `OPERATOR`. `AUDITOR` and `RECOVERY_OFFICER` come with their features (backlog). No separate job-title field. | user |
+| D9 | **CPU only.** Face detection: InsightFace **SCRFD `det_10g`**; embeddings: **ArcFace `w600k_r50`** (both from `buffalo_l`, NON-COMMERCIAL), run as raw ONNX through `onnxruntime` (CPU). ASR: **faster-whisper `small`** int8 for tests/dev, `medium` selectable for the demo (`RW_ASR_MODEL`). | user + assumed |
+| D10 | Audio PII in M1: **rule-based IDs** (PESEL, NIP, REGON, IBAN/account no., phone, e-mail, ID-card no., passport no.) **+ person names** (first-name dictionary with Polish inflection + surname heuristics). Addresses are backlog. | user |
+| D11 | Docs and code are in English. **UI is Polish only**, via i18n. | user |
+| D12 | GitHub repo + GitHub Actions CI (`windows-latest`). CI must be green before merging. | user |
+| D13 | **No media vault in M1.** The engine reads the source file in place (read-only) and writes output only to the path the user picks. Intermediates stay in memory or in temp files deleted in `finally`. An encrypted vault is backlog (B1). | assumed (deadline) — confirm |
+| D14 | **No review/approval gate in M1.** A job runs analysis + render in one go. Export is restricted to EDITOR/ADMIN. The review editor is backlog (B2). | assumed (deadline) — confirm |
+| D15 | Input parameters: see E5.2 (720p–4K, ≤30 min, 15–60 fps, ≤10 GB, …). Values not stated in the requirements are marked *assumed*. | PLAN §5.1 + assumed — confirm |
+| D16 | RBAC matrix: see E3.4. | assumed — confirm |
+
+## Open questions (ask the instructor/user; don't block on them — use the assumed default)
+
+- Q1: Should the reporter's *own registered name* be exempt from beeping when spoken? (default: **no**, it gets beeped too; fail-closed)
+- Q2: Is output H.264 acceptable for H.265 input if the PyAV wheel lacks an HEVC encoder? (default: yes, logged as a warning)
+- Q3: Are the input parameters in D15/E5.2 accepted? (default: yes)
+
+## Human-only tasks (no agent can do these)
+
+- [ ] **H1** Create the GitHub repo, add it as `origin`, enable Actions, protect `main` (PR required). Needed by E0.5.
+- [ ] **H2** Have a phone with Google/Microsoft Authenticator ready for the QR check in E4.4.
+- [ ] **H3** Demo material with **written consent**: 2–3 photos of a team member acting as "reporter" + a 20–40 s 1080p clip with that person and ≥1 other consenting person, speaking a **fake** PESEL (e.g. `44051401359`), a phone number and a full name. Store it **outside the repo**.
+- [ ] **H4** Record a ≤10 s Polish speech WAV (consenting speaker, fake data) for the audio fixtures (E0.7), or confirm that a Polish TTS voice is installed (`Microsoft Paulina`).
+
+---
+
+## 3. Execution order (critical path)
+
+Do these in order. ⏱ marks the target end of each block. If a block overruns, drop that block's P1
+items first, never P0 items of later blocks.
+
+1. **Tue 15.12, ⏱ end of day:** E0.1 → E0.2 → E0.3 → E0.4 → E0.5 → E0.6 → E0.7 → E1.1 → E1.2
+2. **Wed 16.12, ⏱ 13:00 (backend core):** E2.1 → E2.2 → E3.1 → E3.2 → E4.1 → E3.3 → E3.4 → E4.2 → E4.3 → E3.5
+3. **Wed 16.12, ⏱ 20:00 (UI + media):** E1.3 → E3.6 → E4.4 → E5.1 → E5.2 → E5.3 → E6.1 → E6.2 → E6.3
+4. **Thu 17.12, ⏱ 12:00 (analysis):** E7.1 → E7.2 → E7.3 → E7.4 → E9.1 → E9.2 → E9.3 → E9.4 → E9.5 → E7.5 → E5.5 → E5.6 → E8.1 → E8.2 → E5.4 → E6.4
+5. **Thu 17.12, after freeze:** E10.1 → E10.2 → E10.3, then any P1 left over.
+
+---
+
+## 4. Tasks
+
+### E0 — Foundation
+
+#### [ ] E0.1 Repo bootstrap · P0 · deps: —
+Monorepo layout (AGENTS.md §3), `.gitignore` (Python, Node, `models/files/`, `*.db`, `.rw-data/`, `out/`, `release/`, generated media), `.gitattributes` (LF for text, binary for media), a short README (Polish summary + dev quick start), `docs/LICENSES.md` (table header), `docs/DEVIATIONS.md` (empty table listing PLAN vs. current state).
+- [ ] `git status` is clean after the commit. Nothing ignored-but-needed and nothing generated is committed.
+- [ ] The README quick-start commands match AGENTS.md §4.
+
+#### [ ] E0.2 Engine skeleton · P0 · deps: E0.1
+`engine/` uv project (Python 3.12), `rw_engine` package, FastAPI app factory, `GET /health` → `{status, version}`. Typed settings (`pydantic-settings`, `RW_` prefix: data dir defaulting to `%LOCALAPPDATA%\RWAnonimizator`, port, token, log level, model dir). Structured logging with a redaction filter. CLI `rw-engine --port 0` binds to `127.0.0.1` and prints `{"port": N}` as JSON to stdout once it is ready. Bearer-token middleware (token read from env `RW_SESSION_TOKEN`, constant-time compare). Request body limit. ruff, mypy strict and pytest are configured as in AGENTS.md.
+- [ ] `uv run rw-engine --port 0` starts and prints its port. `/health` answers 200 with the token and 401 without it.
+- [ ] Tests: health, auth middleware (missing/wrong/right token), settings load with Polish-diacritic paths.
+- [ ] `ruff`, `ruff format --check` and `mypy` are clean.
+
+#### [ ] E0.3 Desktop skeleton · P0 · deps: E0.1
+`apps/desktop/`: electron-vite, React 19, TS strict, ESLint (+`jsx-a11y`, `react-hooks`), Prettier, Vitest + Testing Library, Playwright. Hardened `BrowserWindow` (AGENTS.md §6.10), strict CSP meta (`connect-src` limited to `http://127.0.0.1:*` and `ws://127.0.0.1:*`), navigation/`window.open` blocked. Preload exposes `window.rw` (typed, minimal, with zod-validated IPC).
+- [ ] `pnpm dev` opens a window showing a Polish placeholder page.
+- [ ] Vitest test passes. `pnpm lint` and `pnpm typecheck` are clean.
+- [ ] Unit test asserts the BrowserWindow webPreferences hardening flags.
+
+#### [ ] E0.4 Engine supervisor (Electron main) · P0 · deps: E0.2, E0.3
+Main process spawns the engine (dev: `uv run rw-engine --port 0` in `engine/`; args array, `shell:false`, `PYTHONUTF8=1`), generates a 256-bit session token and passes it via env, reads the port from stdout, polls `/health`, restarts with backoff (max 3), and kills the engine on app quit. The renderer gets `{baseUrl, token}` through preload. The UI shows "Uruchamianie silnika…" and an error screen with a retry button.
+- [ ] Killing the engine process manually → the app shows the error state, then recovers after a restart.
+- [ ] No orphan `python.exe` after closing the app (checked in Task Manager or with a test).
+- [ ] Unit tests for the port-line parser and the backoff logic.
+
+#### [ ] E0.5 CI + single check script · P0 · deps: E0.2, E0.3, **H1**
+`scripts/check.ps1` runs engine ruff/format/mypy/pytest (fast) and desktop lint/format/typecheck/test, exiting non-zero on the first failure. `.github/workflows/ci.yml` on `windows-latest` runs the same steps, with caches for uv and pnpm.
+- [ ] `scripts/check.ps1` passes locally and fails when a test is deliberately broken (verify, then revert).
+- [ ] CI is green on the first PR. (If H1 isn't done yet: mark `[!]`, continue, and come back later.)
+
+#### [ ] E0.6 Model manifest + fetcher · P0 · deps: E0.2
+`models/manifest.yaml` (id, url, sha256, size, code/weights license, `non_commercial` flag). `uv run rw-models fetch [--only id]` downloads into `models/files/` (gitignored), verifies SHA-256, extracts zips, is idempotent, and refuses on a mismatch. Entries: `buffalo_l` (→ `det_10g.onnx`, `w600k_r50.onnx`) and `faster-whisper-small` (and `-medium`, marked optional). Compute the real hashes yourself — don't invent them. Add the LICENSES.md rows.
+- [ ] A fresh `fetch` downloads and verifies everything. A second run downloads nothing.
+- [ ] Unit test: a tampered file → fetch fails with a clear error and the file is not used.
+- [ ] The engine never downloads anything except through this command (grep for hub/download calls).
+
+#### [ ] E0.7 Test media fixtures · P0 · deps: E0.2
+Pytest fixtures (session-scoped, cached in `engine/tests/.media-cache/`, gitignored) that **generate**: MP4 H.264 1280×720 25 fps 3 s + AAC tone; MOV H.264 1920×1080 + PCM; MP4 HEVC 720p (skip with a reason if the wheel lacks an encoder); MP3 44.1 kHz 3 s; invalid samples (640×480 MP4, a 0-byte file, a `.mp4` that is really a text file, an MP4 with no streams). Face images: public-domain NASA portraits (≥3 people, ≥2 photos of one person), committed under `engine/tests/fixtures/faces/` with sources in LICENSES.md. Audio: the WAV from H4 or SAPI TTS, plus a transcript JSON.
+- [ ] `uv run pytest tests/test_fixtures.py` generates all clips in <20 s and each one probes as expected.
+- [ ] Sources and licenses of all committed fixtures are documented.
+
+### E1 — UI skeleton (milestone item 1)
+
+#### [ ] E1.1 i18n + base components · P0 · deps: E0.3
+`react-i18next` with `pl` only, namespaced JSON in `i18n/pl/`, `<html lang="pl">`, `pl-PL` date and number formats. A test fails on any missing key, on keys used in code but absent from JSON, and on wrong Polish plural forms (1 plik / 2 pliki / 5 plików). Base components on React Aria Components: Button, TextField, PasswordField, Select, Switch, Checkbox, Dialog (with focus trap), Table, Toast region (`aria-live="polite"`), Alert (`role="alert"`), ProgressBar, FileField (shows the chosen path; opens the native dialog through preload).
+- [ ] Vitest tests for each component (keyboard activation, labelling).
+- [ ] The i18n completeness test exists and passes.
+
+#### [ ] E1.2 App shell + routing + API client · P0 · deps: E1.1, E0.4
+Layout with a skip link, landmarks (`header`/`nav`/`main`), and navigation: **Import / Zadania**, **Reporterzy**, **Użytkownicy** (ADMIN only), **Moje konto**, **Wyloguj**. Router with an auth guard (unauthenticated → login; role-gated routes → "Brak uprawnień" screen). Typed API client: base URL and token from preload, session token header, maps error codes to i18n, and handles 401 globally by sending the user to the login screen. Placeholder pages for every route.
+- [ ] Keyboard-only: every nav item is reachable, with visible focus and a working skip link.
+- [ ] Playwright + axe on the shell (logged-out login placeholder) → 0 A/AA violations.
+
+#### [ ] E1.3 Generated API types · P1 · deps: E1.2, E3.3
+`pnpm gen:api` dumps the engine OpenAPI → `openapi-typescript` → `lib/api/schema.d.ts`. The API client uses these types. A CI check fails if the generated file is stale.
+- [ ] Changing a pydantic field without regenerating makes the check fail.
+
+### E2 — Database (milestone item 3)
+
+#### [ ] E2.1 SQLCipher engine + key management · P0 · deps: E0.2
+`storage/db.py`: SQLAlchemy 2 engine on `sqlcipher3` with `PRAGMA key` (raw 256-bit hex key), `cipher_compatibility = 4`, `foreign_keys=ON`, WAL. Key management (`crypto/keys.py`): on first start, generate a random key and store it in `keyring` (service `RWAnonimizator`); after that, load it. Tests inject the key via settings and use an in-memory keyring backend. Field-level AES-256-GCM helper (`crypto/field.py`) whose key is derived through HKDF from a second keyring secret.
+- [ ] Test: the DB file does **not** start with `SQLite format 3` and contains no inserted plaintext marker string.
+- [ ] Test: opening with a wrong key fails with a clear error code (`DB_KEY_INVALID`).
+- [ ] Test: field encryption round-trips, and a tampered ciphertext → exception.
+
+#### [ ] E2.2 Schema v1 + Alembic · P0 · deps: E2.1
+Alembic set up against SQLCipher. Migration `0001` creates: `users` (id, login unique case-insensitive, display_name, password_hash, role, is_active, must_change_password, totp_secret_enc, totp_enabled, totp_last_step, failed_attempts, locked_until, created_at, updated_at), `recovery_codes` (user_id, code_hash, used_at), `sessions` (token_hash, user_id, stage [`PASSWORD_OK`/`FULL`], created_at, last_seen_at, expires_at), `reporters` (id, display_name, created_by, created_at), `reporter_embeddings` (reporter_id, vector_enc, model_id, quality, created_at), `jobs` (id, created_by, source_path, status, settings_json, error_code, progress, stats_json, timestamps). The engine runs `alembic upgrade head` on startup.
+- [ ] Empty DB → `upgrade head` → `downgrade base` → `upgrade head` works (test).
+- [ ] `docs/DB_SCHEMA.md` has a table list and an ER sketch (mermaid).
+
+### E3 — Login & users with roles (milestone item 4)
+
+#### [ ] E3.1 Password service · P0 · deps: E2.2
+Argon2id (`argon2-cffi`, sane params, rehash-on-verify when params change). Policy: ≥12 characters, not equal to the login, not in a small common-password list (bundled, ~1k entries).
+- [ ] Unit tests: hash/verify, rejection reasons as error codes, rehash path.
+
+#### [ ] E3.2 First-run admin bootstrap · P0 · deps: E3.1
+`GET /setup/status` → `{needs_admin: bool}`. `POST /setup/admin` creates the first ADMIN **only when there are zero users** (otherwise 409), then continues to TOTP enrollment (E4.2).
+- [ ] Test: a second call → 409. Concurrent double-call → exactly one admin (test with threads or a DB constraint).
+
+#### [ ] E3.3 Login, sessions, lockout · P0 · deps: E3.1, E4.1
+`POST /auth/login {login, password}` → a session at stage `PASSWORD_OK`, plus `next: "TOTP_SETUP" | "TOTP_VERIFY" | "CHANGE_PASSWORD"`. A session only becomes `FULL` after TOTP succeeds (E4.3). Generic error `AUTH_INVALID_CREDENTIALS` (no user enumeration; constant-ish time even for unknown logins). Lockout after 5 failures: 1 min, then doubling, max 30 min, reset on success. Idle timeout 15 min (sliding), absolute 12 h. `POST /auth/logout`, `GET /auth/me`. Session tokens are stored only as SHA-256 hashes.
+- [ ] Tests: wrong password, unknown user (same code), lockout and unlock timing (frozen clock), idle expiry, logout invalidates the session.
+- [ ] A `PASSWORD_OK` session gets 403 on every endpoint except the TOTP/password-change endpoints (test).
+
+#### [ ] E3.4 RBAC · P0 · deps: E3.3
+`Permission` enum and a single matrix (code + `docs/SECURITY.md`). FastAPI dependency `require(Permission.X)`.
+
+| Permission | ADMIN | EDITOR | OPERATOR |
+|---|:-:|:-:|:-:|
+| `users.manage` | ✓ | | |
+| `reporters.manage` | ✓ | ✓ | |
+| `reporters.view` | ✓ | ✓ | ✓ |
+| `jobs.create` | ✓ | ✓ | ✓ |
+| `jobs.view_all` | ✓ | ✓ | |
+| `jobs.view_own` | ✓ | ✓ | ✓ |
+| `jobs.export` | ✓ | ✓ | |
+
+- [ ] Route-introspection test: every route has `require(...)` or is in an explicit `PUBLIC_ROUTES` list.
+- [ ] Parametrized test: each role × each protected endpoint → the expected 2xx or 403.
+
+#### [ ] E3.5 User management API · P0 · deps: E3.4
+ADMIN only: `GET /admin/users`, `POST /admin/users {login, display_name, role, temp_password}` (forces a password change + TOTP setup at first login), `PATCH /admin/users/{id}` (role, display_name, is_active), `POST /admin/users/{id}/reset` (new temp password, TOTP reset). Guard: the last active ADMIN can't be deactivated or demoted. Users change their own password via `POST /auth/password`.
+- [ ] Tests: create → first login flow (password change → TOTP setup) end to end through the API.
+- [ ] Test: the last-admin guard. Test: a deactivated user can't log in and their sessions are revoked.
+
+#### [ ] E3.6 UI: first-run wizard, login, users, my account · P0 · deps: E1.2, E3.5, E4.2
+Screens: first-run "Utwórz konto administratora", login, forced password change, users list (Table) with a create dialog, edit role, deactivate, reset, and "Moje konto" (change password). Polish validation messages tied to their fields (`aria-describedby`), and the lockout message shows the remaining time.
+- [ ] Playwright: first run → admin created → TOTP (E4.4) → create an OPERATOR → log out → OPERATOR logs in and **does not** see "Użytkownicy".
+- [ ] axe: 0 violations on each screen. Every form can be completed with the keyboard alone.
+
+### E4 — 2FA TOTP (milestone item 5)
+
+#### [ ] E4.1 TOTP service · P0 · deps: E2.1
+`pyotp`: 160-bit random secret (base32), SHA-1, **6 digits**, 30 s step, accepted window ±1 step, **replay protection** (rejects a step ≤ `totp_last_step`). Provisioning URI `otpauth://totp/RW%20Anonimizator:<login>?secret=…&issuer=RW%20Anonimizator&digits=6&period=30`. The secret is stored only field-encrypted (E2.1).
+- [ ] Tests: RFC 6238 SHA-1 vectors (truncated to 6 digits), window edges, replay rejected, wrong code rejected.
+
+#### [ ] E4.2 Enrollment API · P0 · deps: E4.1, E3.3
+`POST /auth/totp/setup` (session `PASSWORD_OK`, TOTP not yet enabled) → `{qr_svg, manual_key, uri}`. The QR is rendered **locally** with `segno` as an SVG string; no external service. `POST /auth/totp/confirm {code}` → enables TOTP, returns **10 one-time recovery codes** (shown once, stored as hashes), and upgrades the session to `FULL`. Re-running setup before confirmation rotates the secret.
+- [ ] Test: decoding the generated QR (e.g. `zxing-cpp` or `pyzbar` in tests only) yields the exact URI.
+- [ ] Test: confirming with a valid code enables TOTP. An invalid code doesn't, and keeps the pending secret.
+
+#### [ ] E4.3 Verify at login · P0 · deps: E4.2
+`POST /auth/totp/verify {code}` or `{recovery_code}` upgrades the session to `FULL`. A used recovery code is burned. TOTP failures count toward the lockout (E3.3). TOTP is mandatory for every role; there's no way to skip it.
+- [ ] Tests: valid → FULL, replayed code → rejected, recovery code works exactly once, failures cause lockout.
+
+#### [ ] E4.4 UI: enrollment + verification · P0 · deps: E4.2, E1.2
+Enrollment screen: QR image (inline SVG, `role="img"`, Polish `aria-label`), the manual key grouped in 4-character blocks with a copy button, a 6-digit input (`inputmode="numeric"`, `autocomplete="one-time-code"`), then the recovery-codes screen (copy/save to a .txt file via the native dialog, and "Zapisałem kody" confirmation required). Verification screen with a "Użyj kodu zapasowego" toggle.
+- [ ] Playwright: enrollment completed using codes computed with `otpauth` from the manual key.
+- [ ] axe: 0 violations.
+- [ ] **(needs human)** The QR scans in Google/Microsoft Authenticator on a real phone, the shown code logs in, and the account label reads "RW Anonimizator (login)".
+
+### E5 — Import, validation, reporter data (milestone item 2)
+
+#### [ ] E5.1 Media probe · P0 · deps: E0.7
+`media/probe.py`: PyAV-based `probe(path) -> MediaInfo` (format name, duration_ms, size_bytes, video: codec, width, height, display rotation, fps (avg + r), is_vfr, bit_rate; audio: codec, sample_rate, channels, bit_rate). Never raises raw PyAV errors; they are mapped to `MEDIA_UNREADABLE`.
+- [ ] Tests on every E0.7 fixture, including the invalid ones (0-byte, text-as-mp4, no streams).
+
+#### [ ] E5.2 Input validation rules + spec doc · P0 · deps: E5.1
+A pure function `validate(info, path) -> list[ValidationIssue]` (error/warning, code, params), table-driven. Rules (D15; *assumed* = not stated in the requirements):
+
+| Rule | Value | Code |
+|---|---|---|
+| Container by content (not just extension) | `mp4`, `mov` (QuickTime), `mp3` | `MEDIA_CONTAINER_UNSUPPORTED` |
+| Extension matches content *(assumed)* | `.mp4`/`.mov`/`.mp3` | `MEDIA_EXTENSION_MISMATCH` (error) |
+| Video codec | H.264, H.265/HEVC | `MEDIA_VIDEO_CODEC_UNSUPPORTED` |
+| Audio codec in video | AAC, PCM (s16/s24), MP3 *(assumed)*; no audio track allowed (warning) | `MEDIA_AUDIO_CODEC_UNSUPPORTED` / `MEDIA_NO_AUDIO` |
+| Resolution (after rotation) | short edge 720–2160 px, long edge ≤ 4096 px | `MEDIA_RESOLUTION_TOO_LOW/HIGH` |
+| Frame rate *(assumed)* | 15–60 fps; VFR allowed with a warning | `MEDIA_FPS_OUT_OF_RANGE` / `MEDIA_VFR` |
+| Duration | 1 s – 30 min | `MEDIA_DURATION_TOO_SHORT/LONG` |
+| File size *(assumed)* | ≤ 10 GB | `MEDIA_FILE_TOO_LARGE` |
+| MP3 *(assumed)* | 16–48 kHz, mono/stereo | `MEDIA_AUDIO_PARAMS_UNSUPPORTED` |
+| Multiple video streams | first is used, warning | `MEDIA_MULTIPLE_VIDEO_STREAMS` |
+
+`docs/INPUT_SPEC.md` documents this table (this is the "założenia formatowe/parametryczne" deliverable).
+- [ ] Unit tests: one passing case and one failing case per rule, with boundary values (719/720, 1800/1801 s, …). Hypothesis test: `validate` never raises.
+- [ ] Every code has a Polish message with parameters in i18n (e.g. "Plik trwa 34 min – maksymalna długość to 30 min.").
+
+#### [ ] E5.3 Import API · P0 · deps: E5.2, E3.4
+`POST /media/probe {path}` → `{info, issues}` (read-only, nothing stored). `POST /jobs {path, settings}` re-probes and re-validates (never trusts the client), creates a `jobs` row, and enqueues it (E6.3). Settings: `faces: bool`, `audio_pii: bool`, `reporter_ids: [..]`, `language: auto|pl|en`. Paths must be absolute, exist, and be regular files. Symlinks are resolved and checked.
+- [ ] Tests: valid file → job created. Invalid file → 422 with codes. A path to a directory or a missing file → a proper code. OPERATOR may create jobs (RBAC).
+
+#### [ ] E5.4 UI: import screen · P0 · deps: E5.3, E1.2
+"Nowe zadanie": choose a file (native dialog via preload, filters `*.mp4;*.mov;*.mp3`, plus drag-and-drop), probe summary (format, codec, resolution, fps, duration in Polish formatting), errors/warnings listed with icon + text (not colour alone), settings form (Twarze, Dane wrażliwe w mowie, reporter multi-select, language), start button disabled while errors exist.
+- [ ] Playwright: an invalid fixture shows the Polish error. A valid one creates a job and moves to the progress view.
+- [ ] axe: 0 violations.
+
+#### [ ] E5.5 Reporter registry API · P0 · deps: E2.2, E3.4, E7.5
+`GET/POST /reporters`, `PATCH/DELETE /reporters/{id}`, `POST /reporters/{id}/photos {path}`. Photo pipeline: decode (JPEG/PNG, max 20 MB), detect faces → **exactly one** face is required (`REPORTER_PHOTO_NO_FACE` / `REPORTER_PHOTO_MULTIPLE_FACES`), face ≥ 112 px tall (`REPORTER_PHOTO_FACE_TOO_SMALL`), sharpness check (variance of Laplacian ≥ threshold → `REPORTER_PHOTO_BLURRY`), then compute an ArcFace embedding and store it **field-encrypted**. **The photo itself is not stored** (privacy; only the embedding plus a quality score). A reporter needs ≥1 embedding to be selectable in a job (D7).
+- [ ] Tests (marker `models`): a valid NASA portrait → embedding stored. Group photo → error. Tiny/blurred → error.
+- [ ] Test: the DB contains no image bytes, and the embedding column is ciphertext.
+
+#### [ ] E5.6 UI: reporters screen · P0 · deps: E5.5, E1.2
+List of reporters (name, number of photos, "gotowy" status), add/rename/delete, "Dodaj zdjęcie" (native dialog) with Polish errors. EDITOR/ADMIN can edit. OPERATOR sees the list read-only.
+- [ ] Playwright: add a reporter and upload a fixture photo → the status becomes "gotowy". axe: 0 violations.
+
+### E6 — FFmpeg video/audio pipeline (milestone item 6)
+
+#### [ ] E6.1 Decoder · P0 · deps: E5.1
+`media/decode.py`: a video frame iterator yielding `(frame_index, pts_ms, bgr ndarray)` with rotation applied, and an audio decoder giving (a) the full track as float32 mono 16 kHz for ASR and (b) the original-rate multichannel float32 for rendering. Memory stays bounded (streaming) for 30-min inputs.
+- [ ] Tests: frame count and timestamps match the probe for every fixture. Audio duration matches within ±1 audio frame.
+
+#### [ ] E6.2 Encoder/muxer · P0 · deps: E6.1
+`media/encode.py`: writes the output **in the same container** as the input, with the same resolution, fps (time base preserved) and approximate bitrate. Video encoder chosen from an ordered list based on `av.codecs_available` (H.264: `libx264` → `libopenh264` → `h264_mf`; HEVC: `libx265` → `hevc_mf` → fall back to H.264 with warning `OUTPUT_CODEC_FALLBACK`, per Q2). Audio: AAC for MP4/MOV, MP3 for MP3 (`libmp3lame` or the best available). Any GPL encoder in use is logged in LICENSES.md.
+- [ ] **Round-trip test** (identity, no masks) for every valid fixture: same container, resolution, fps; duration ±1 frame; A/V start offset ≤ 40 ms.
+- [ ] Output is written to a temp file next to the target, then atomically renamed. On failure, no partial file is left.
+
+#### [ ] E6.3 Job runner + progress · P0 · deps: E6.2, E5.3
+`pipeline/runner.py`: a single worker (thread) with a FIFO queue. Stages: `PROBE → ANALYZE_VIDEO → ANALYZE_AUDIO → RENDER → DONE` (`FAILED`/`CANCELLED`). Stages are pluggable callables (face/audio stages are plugged in by E7/E9; identity until then). Progress (stage, percent, ETA) is persisted on the job and pushed over `WS /ws/events` (token-authenticated). `POST /jobs/{id}/cancel`. Each job ends with `stats_json` holding counts and the number of fail-closed events. Output goes to a job temp path. `POST /jobs/{id}/export {target_path}` (EDITOR/ADMIN) copies it to the user-chosen location, and the temp file is then deleted (D13). Temp outputs of failed or cancelled jobs are deleted.
+- [ ] Integration test: job on a fixture → DONE → export → the file exists and is valid.
+- [ ] Tests: cancel mid-run → CANCELLED and no temp files remain. Engine restart → previously RUNNING jobs are marked FAILED (`JOB_INTERRUPTED`).
+
+#### [ ] E6.4 UI: jobs list + progress + export · P0 · deps: E6.3, E1.2
+"Zadania": a table (file name, status, created, by whom). Progress view with a ProgressBar + `aria-live` stage announcements, cancel, and a result summary (e.g. "Zamaskowano 3 twarze", "Wypikano 4 fragmenty" — Polish plurals). "Eksportuj" opens the native save dialog, shown only to EDITOR/ADMIN.
+- [ ] Playwright: run a job on a fixture to DONE, then export. axe: 0 violations.
+
+### E7 — Face detection & blurring (milestone item 7)
+
+#### [ ] E7.1 Face detector (SCRFD) · P0 · deps: E0.6
+`vision/face_detector.py` implementing the `FaceDetector` protocol: SCRFD `det_10g.onnx` through onnxruntime CPU, letterbox to 640, decode anchors (strides 8/16/32), NMS 0.4, score threshold **0.35** (recall-oriented, in config), and 5 landmarks. For frames above 1080p, detect on a ≤1920-px downscaled copy (4K tiling is backlog B14).
+- [ ] Tests (`models`): each NASA portrait → exactly 1 face with IoU ≥ 0.5 against the hand-labelled bbox. A blank frame → 0 faces. A synthetic group (3 portraits pasted) → 3 faces.
+- [ ] Benchmark is printed in the test log: ms/frame at 720p and 1080p on this machine.
+
+#### [ ] E7.2 Tracker + temporal coverage · P0 · deps: E7.1
+`vision/tracker.py`: an IoU-based tracker (ByteTrack-style two-stage matching; implement it here, don't copy it) with stable track IDs, detection every `detect_every_n` frames (default **2**, config) with linear interpolation of boxes in between, and **persistence of 0.5 s** after the last detection (keeps the mask in place to prevent "blinking"). Boxes are expanded by **25 %** and clipped to the frame.
+- [ ] Unit tests on synthetic box sequences: ID stays stable while moving, a gap ≤ 0.5 s stays masked, crossing tracks don't swap IDs in the simple case.
+- [ ] Integration: a moving pasted face across 3 s → **every** frame has a mask covering ≥ 80 % of the face (the exposure-rate check).
+
+#### [ ] E7.3 Blur renderer · P0 · deps: E7.2
+`vision/blur.py` (D6): elliptical, feathered mask over the expanded box. Inside it: downscale the region to ≤ 12 px on its long side, upscale, then Gaussian blur with **σ ≥ 0.15 × box width**, then additive Gaussian noise (σ ≈ 10 levels, seeded per track), so detail is destroyed rather than merely softened. Vectorized with NumPy/OpenCV, no per-pixel Python loops.
+- [ ] **De-identification test (`models`):** for each fixture face after blurring, SCRFD finds no face (score < 0.35) **and** ArcFace cosine similarity to the original < 0.25.
+- [ ] Pixels outside all masks are unchanged before encoding (exact array equality test).
+
+#### [ ] E7.4 Face stage + fail-closed · P0 · deps: E7.3, E6.3
+`pipeline/stages/faces.py`: decode → detect/track → blur (skipping tracks marked reporter, see E8.2) → frames to the encoder. If the detector raises or returns invalid output on a frame → **blur the whole frame**, `stats.fail_closed_frames += 1`. Stats: unique face tracks, masked tracks, and seconds of exposure masked.
+- [ ] Integration test: a fixture with a pasted face → the output has a blurred region where the face was (the detector finds nothing in the output).
+- [ ] Test: a stub detector that throws on frame 10 → frame 10 is fully blurred in the output, and the counter equals 1.
+
+#### [ ] E7.5 Face embedder (ArcFace) · P0 · deps: E7.1
+`vision/face_embedder.py` implementing `FaceEmbedder`: 5-point similarity alignment to the standard 112×112 ArcFace template, `w600k_r50.onnx`, L2-normalized 512-d output. Quality score = detection score × size factor × sharpness.
+- [ ] Tests (`models`): same astronaut across two photos → cosine > 0.5. Different people → < 0.3 (report the actual values in the test output).
+
+### E8 — Reporter exclusion by photo (milestone item 9)
+
+#### [ ] E8.1 Track ↔ reporter matcher · P0 · deps: E7.5, E7.2, E5.5
+`vision/reporter_match.py` (pure logic + the embedder protocol). For each face track: sample up to **K = 8** frames with the best quality spread over the track, embed them, and for each reporter selected in the job take the cosine similarity against each of that reporter's embeddings. Track score = the **median** over the sampled frames of the best per-frame similarity. `is_reporter = score ≥ T_match` (**start at 0.45**, in config) **and** at least `min_good_frames = 3` samples clear the quality bar **and** the best and second-best reporter differ by ≥ 0.1. Otherwise the track is not a reporter (fail-closed, D7). Store per-track scores in the job stats (IDs and numbers only).
+- [ ] Unit tests with stub embeddings: above/below threshold, too few frames → not a reporter, ambiguity between two reporters → not a reporter.
+- [ ] **Calibration (`models`):** on the NASA set, compute genuine and impostor score distributions and record them in `docs/REPORTER_MATCHING.md`. With T_match there are **0 false accepts**, and the genuine accept rate is reported (target ≥ 90 % on clean portraits).
+
+#### [ ] E8.2 Integrate into the face stage · P0 · deps: E8.1, E7.4
+Matching runs per track before rendering, so reporter tracks are not blurred and everything else is. **Tracker ID-switch guard:** if a reporter track's per-segment similarity drops below `T_match − 0.1` for ≥ 0.5 s, split the track there and treat the rest as a non-reporter. Job stats get `reporter_tracks_unmasked`.
+- [ ] Integration test (`models`): a synthetic clip with the reporter's portrait (photo A registered, photo B pasted in the clip) and a stranger → the reporter region is pixel-identical to the input before encoding, and the stranger is blurred.
+- [ ] Test: no reporters selected in the job → everyone is blurred.
+- [ ] **(needs human)** On the H3 demo clip, the reporter stays visible and the other person is blurred throughout.
+
+### E9 — Audio: beep over spoken sensitive data (milestone item 8)
+
+#### [ ] E9.1 ASR wrapper · P0 · deps: E0.6, E6.1
+`audio/asr.py` implementing `Asr`: faster-whisper from the **local** model dir (D9), int8 CPU, `word_timestamps=True`, VAD filter on, language auto/pl/en. Output: `Word(text, start_ms, end_ms, prob, lang)`. Segments where ASR fails or produces nothing while VAD says speech → an `UnrecognizedSpeech(start_ms, end_ms)` span (used for fail-closed).
+- [ ] Test (`models`, `slow`): on the H4/TTS fixture, word count is within ±20 % of the transcript, the fake PESEL appears as digits or number words, and timestamps are monotonic and within the clip.
+
+#### [ ] E9.2 PII rules: identifiers · P0 · deps: E0.2
+`audio/pii/ids.py`, a pure module. It normalizes the word stream (lowercase, strip punctuation, **Polish number words → digits**: "czterdzieści cztery zero pięć…" → "4405…", digits split across words joined back together, "małpa"/"at" → `@`, "kropka"/"dot" → `.`), then detects spans whose tokens map back to word indices: **PESEL** (11 digits, checksum + valid date), **NIP** (10 digits, checksum), **REGON** (9/14, checksum), **IBAN/NRB** (PL + 26 digits or 26 digits, mod-97), **phone** (PL 9 digits, optional +48/0048, typical groupings), **e-mail**, **ID card** (3 letters + 6 digits, checksum), **passport** (2 letters + 7 digits, checksum). Checksum-invalid matches of the right length are **still flagged** as `*_SUSPECT` (recall over precision) and get beeped too.
+- [ ] Unit tests: valid and invalid examples for each type (taken from public spec examples, fake numbers only). Hypothesis: generated valid PESEL/NIP/IBAN numbers, both spoken as digits and as Polish number words, are always detected.
+- [ ] Test: word-index mapping is exact when one number spans 3–11 ASR words.
+
+#### [ ] E9.3 PII rules: person names · P0 · deps: E9.2
+`audio/pii/names.py`: a Polish first-name list (official PESEL-registry names from dane.gov.pl, top ~2k, plus a small English list; verify the license and record it in LICENSES.md) **expanded with inflected forms** by declension rules (Anna → Anny/Annie/Annę/Anną/Anno; Jan → Jana/Janowi/Janem/Janie) and stored as a generated data file built by a script. A detection is: a known first name (any case form); a capitalized token right after a first name, after "pan/pani/pana/panią…", or with a surname suffix (-ski/-ska/-cki/-cka/-dzki/-wicz/-czyk/-ak/-ek…) → surname. A full name span covers both. `NameDetector` sits behind the `PiiDetector` protocol so a NER model can replace it later.
+- [ ] Unit tests: ≥ 30 sentences (fake people) covering inflection, "pani Kowalska", lowercase ASR output, and English names. Recall ≥ 95 % on that set, and false positives on 20 name-free sentences are reported.
+
+#### [ ] E9.4 Beep renderer + audio stage · P0 · deps: E9.1, E9.3, E6.3
+`audio/beep.py`: each PII span plus **100 ms of margin** on each side (config 80–120) and each `UnrecognizedSpeech` span (fail-closed) is replaced by a **1 kHz sine at −12 dBFS** with 10 ms fades. Overlapping spans are merged. Sample-accurate at the original sample rate on all channels. `pipeline/stages/audio.py` wires it up: ASR → PII → beep → encoder. If the ASR model fails entirely → **beep the whole track**, `stats.fail_closed_audio = true`. Stats: words beeped per PII type, and total seconds beeped. The transcript is never written to disk or logs.
+- [ ] Unit tests: energy at 1 kHz dominates inside the spans, samples outside the spans are **bit-identical** to the input (before encoding), margins and merging are correct.
+- [ ] Integration (`models`, `slow`): the TTS/H4 fixture → the output has a beep where the fake PESEL and the name were spoken (check by re-running ASR on the output: the PESEL digits are no longer recognized).
+- [ ] **(needs human)** Listen to the demo output: the beeps cover the sensitive words, and the rest of the speech is intelligible.
+
+#### [ ] E9.5 MP3-only path · P0 · deps: E9.4
+MP3 input skips the video stages, gets the audio stage, and outputs MP3 with the same sample rate and channels and a similar bitrate.
+- [ ] Integration test: MP3 fixture → MP3 output, duration ±50 ms, beep present at the expected time.
+
+### E10 — Integration & demo
+
+#### [ ] E10.1 End-to-end test · P0 · deps: all P0 above
+Playwright (real app + engine + models): first run → admin + TOTP → create an EDITOR → EDITOR logs in with TOTP → registers a reporter with a fixture photo → imports a synthetic clip (reporter + stranger + TTS audio with a fake PESEL) → runs the job → exports. Engine-side assertions on the output: stranger blurred, reporter visible, beep present.
+- [ ] Passes locally. In CI, run it if the models are cached, otherwise mark it `[!]` with the reason.
+
+#### [ ] E10.2 Demo script · P0 · deps: E10.1
+`docs/DEMO.md`: a step-by-step walkthrough of all 9 milestone items with the H3 material (≤ 10 min), including the phone QR scan and the expected results. Run through it once fully by hand.
+- [ ] **(needs human)** A complete dry run succeeds on the demo laptop.
+
+#### [ ] E10.3 Milestone report · P0 · deps: E10.2
+Update `docs/DEVIATIONS.md` (what's done, what was simplified and why: D13, D14, CPU-only, non-commercial weights, assumed parameters) and the README. Tick the milestone table in §1 of this file.
+- [ ] Every milestone item has a pointer to its code, tests and demo step.
+
+---
+
+## 5. Backlog (after M1, roughly ordered; refine into tasks when the milestone arrives)
+
+- **B1** Encrypted media vault: envelope encryption (DEK per blob, 4 MB GCM chunks), import-time encryption, preview proxy via HTTP Range with on-the-fly decryption (PLAN §5.1, §5.9).
+- **B2** Review editor: player with mask overlay, timeline tracks, object list, toggling decisions, manual masks with auto-tracking, transcript view; status flow and the **"Zatwierdź do publikacji"** gate for EDITOR (PLAN §5.5).
+- **B3** Text-in-frame detection/masking (PP-OCR), "all text" vs "PII only" modes (PLAN §5.2).
+- **B4** Licence-plate detection/masking (PLAN §5.2).
+- **B5** Voice distortion for non-reporters (WORLD vocoder), diarization, optional reporter voice sample (PLAN §5.3).
+- **B6** Audit log with a hash chain + audit screen; `AUDITOR` role (PLAN §5.9).
+- **B7** Retention policies 5 s – 7 days + crypto-shredding scheduler (PLAN §5.9).
+- **B8** Reversible pseudonymization: recovery bundle, `RECOVERY_OFFICER` role, four-eyes rule, watermark (PLAN §5.7).
+- **B9** Statistics (per file / global) and PDF/CSV export (PLAN §5.8).
+- **B10** Live RTSP pipeline with a delay buffer ≤ 15 s, panic button, MediaMTX (PLAN §5.6).
+- **B11** Evaluation harness `rw-eval` with metric gates (face recall ≥ 97 %, WER ≤ 10 %) on annotated material (PLAN §7).
+- **B12** Addresses and NER-based PII (PLAN §5.3). Reporter-name exemption (depends on Q1).
+- **B13** Installer (electron-builder NSIS + bundled Python + model download) (PLAN §8 Faza 8).
+- **B14** 4K tiling for small faces, performance profiling, multi-process decoding.
+- **B15** Selectable mask types: pixelation, solid box. Warn in the UI about weak blur.
+- **B16** Settings presets ("Reportaż uliczny", "Wywiad"), saved by ADMIN (PLAN §5.4).
+- **B17** Replace non-commercial weights (SCRFD/ArcFace) with permissively licensed ones if the project ever goes beyond the course.
