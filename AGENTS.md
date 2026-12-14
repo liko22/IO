@@ -39,7 +39,7 @@ apps/desktop/                 Electron + React (electron-vite, pnpm)
   src/renderer/
     app/                      shell, routing, providers, auth guard
     features/<name>/          auth, users, reporters, import, jobs, …  (UI + hooks + api calls)
-    components/               accessible base components (React Aria Components)
+    components/               thin unstyled wrappers with logic (FormField, FileField, Notice)
     lib/api/                  typed API client, error-code → i18n mapping
     i18n/pl/*.json            ALL user-visible strings
   e2e/                        Playwright (+ @axe-core/playwright)
@@ -187,13 +187,16 @@ These protect real people's faces and personal data. They outrank convenience an
   Prettier.
 - Server state goes through TanStack Query, and the small amount of client state through
   Zustand. Validate data at boundaries (IPC, API responses) with zod.
-- Build UI from the accessible base components in `components/`, which use React Aria
-  Components. Don't put raw `<div onClick>` on interactive elements.
+- **Plain UI for now (TODO.md D17): function over form.** Don't spend effort on styling: browser
+  defaults plus the one global `styles.css`. No design system, theming, icons, animations or visual
+  polish until backlog B18. Use React Aria Components directly; wrap them in `components/` only when
+  the wrapper carries logic. Don't put raw `<div onClick>` on interactive elements (semantics are free;
+  looks are not).
 - **Every user-visible string goes through i18n** (`t('…')`), Polish only, with correct Polish
   plural forms (`_one`, `_few`, `_many`). `<html lang="pl">`. A test fails on missing keys.
-- Accessibility baseline (WCAG 2.1 AA): visible focus, full keyboard use, labelled controls,
-  `aria-live` for progress and errors, and never colour alone. Each new screen gets an axe check in
-  E2E with 0 violations.
+- Accessibility baseline: labelled controls, keyboard-operable elements, `aria-live` for progress
+  and errors, never colour alone. These come almost free with React Aria, so keep them. Axe runs as one
+  sweep over all screens in E10.1, not per task (D17).
 
 ### Testing
 - Every change ships with tests in the same commit. Pure logic gets unit tests (with `hypothesis`
