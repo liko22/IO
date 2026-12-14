@@ -1,0 +1,67 @@
+"""FastAPI application factory. Routers stay thin; logic lives in service modules."""
+
+from __future__ import annotations
+
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.cors import CORSMiddleware
+
+from rw_engine import __version__
+from rw_engine.api.middleware import BodySizeLimitMiddleware, TokenAuthMiddleware
+from rw_engine.config import Settings
+from rw_engine.errors import ApiError, ErrorCode, error_body
+
+log = logging.getLogger(__name__)
+
+
+class HealthResponse(BaseModel):
+    status: str
+    version: str
+
+
+def create_app(settings: Settings) -> FastAPI:
+    if settings.session_token is None:
+        raise ValueError("RW_SESSION_TOKEN must be set")
+
+    app = FastAPI(title="RW Anonimizator engine", version=__version__, docs_url=None, redoc_url=None)
+
+    @app.exception_handler(ApiError)
+    async def _api_error(_: Request, exc: ApiError) -> JSONResponse:
+        return JSONResponse(error_body(exc.code, exc.params), status_code=exc.status)
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # Only field locations go back to the client; input values could contain user data.
+        fields = [".".join(str(part) for part in err["loc"]) for err in exc.errors()]
+        return JSONResponse(error_body(ErrorCode.REQUEST_INVALID, {"fields": fields}), status_code=422)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+        code = ErrorCode.NOT_FOUND if exc.status_code == 404 else ErrorCode.REQUEST_INVALID
+        return JSONResponse(error_body(code), status_code=exc.status_code)
+
+    @app.exception_handler(Exception)
+    async def _unhandled(_: Request, exc: Exception) -> JSONResponse:
+        log.error("unhandled error", extra={"error_type": type(exc).__name__})
+        return JSONResponse(error_body(ErrorCode.INTERNAL_ERROR), status_code=500)
+
+    @app.get("/health", response_model=HealthResponse)
+    async def health() -> HealthResponse:
+        return HealthResponse(status="ok", version=__version__)
+
+    # Last added = outermost. CORS must be outermost so preflight requests (which carry no
+    # Authorization header) are answered before the token check.
+    app.add_middleware(TokenAuthMiddleware, token=settings.session_token.get_secret_value())
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.allowed_origins,
+        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+    return app

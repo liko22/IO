@@ -1,0 +1,21 @@
+# Normalize all text files to LF in the repo and working tree (AGENTS.md §8).
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.onnx binary
+*.wav binary
+*.mp3 binary
+*.mp4 binary
+*.mov binary
+*.ttf binary
+*.zip binary

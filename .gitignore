@@ -1,0 +1,50 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+htmlcov/
+
+# Node / Electron
+node_modules/
+apps/desktop/out/
+apps/desktop/dist/
+apps/desktop/release/
+apps/desktop/test-results/
+apps/desktop/playwright-report/
+*.tsbuildinfo
+
+# Model weights and binaries: fetched by `uv run rw-models fetch` (models/manifest.yaml)
+models/files/
+
+# Generated test media (fixtures are generated, not committed)
+engine/tests/.media-cache/
+
+# Local runtime data, databases, secrets
+.rw-data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+.env
+.env.*
+*.key
+
+# Media must never be committed by accident (fixtures live in engine/tests/fixtures and are whitelisted)
+*.mp4
+*.mov
+*.mp3
+!engine/tests/fixtures/**/*.mp3
+
+# OS / editors
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+
+# Scratch files from local smoke runs
+*.tmp

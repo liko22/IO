@@ -1,0 +1,29 @@
+[
+    {
+        "file":  "pl_pii.wav",
+        "lang":  "pl-PL",
+        "text":  "Nazywam się Anna Nowak. Mój numer PESEL to 44051401359, a numer telefonu 601 234 567.",
+        "pii":  [
+                    "Anna Nowak",
+                    "44051401359",
+                    "601 234 567"
+                ]
+    },
+    {
+        "file":  "pl_plain.wav",
+        "lang":  "pl-PL",
+        "text":  "W sobotę w centrum miasta odbył się festyn. Pogoda dopisała, a mieszkańcy bawili się do wieczora.",
+        "pii":  [
+
+                ]
+    },
+    {
+        "file":  "en_pii.wav",
+        "lang":  "en-US",
+        "text":  "My name is John Carter and you can reach me at 555 123 4567.",
+        "pii":  [
+                    "John Carter",
+                    "555 123 4567"
+                ]
+    }
+]

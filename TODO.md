@@ -57,13 +57,14 @@ E0 (foundation) and E10 (integration + demo) are what make 1–9 demonstrable.
 - Q1: Should the reporter's *own registered name* be exempt from beeping when spoken? (default: **no**, it gets beeped too; fail-closed)
 - Q2: Is output H.264 acceptable for H.265 input if the PyAV wheel lacks an HEVC encoder? (default: yes, logged as a warning)
 - Q3: Are the input parameters in D15/E5.2 accepted? (default: yes)
+- Q4: The PyAV 19.1 wheel bundles an FFmpeg build **configured with GPL components (libx264/libx265)**, so the engine ships GPL code whichever encoder we call. Is that acceptable for this university project? If not, the only clean fix is a custom LGPL FFmpeg build for PyAV (costly; would go to the backlog). (default until answered: accept, and record it in LICENSES.md; for output prefer `libx264`/`libx265` for quality, falling back to `h264_mf`/`hevc_mf`; decide before E6.2)
 
 ## Human-only tasks (no agent can do these)
 
-- [ ] **H1** Create the GitHub repo, add it as `origin`, enable Actions, protect `main` (PR required). Needed by E0.5.
+- [x] **H1** Create the GitHub repo, add it as `origin`, enable Actions, protect `main` (PR required). Needed by E0.5.
 - [ ] **H2** Have a phone with Google/Microsoft Authenticator ready for the QR check in E4.4.
 - [ ] **H3** Demo material with **written consent**: 2–3 photos of a team member acting as "reporter" + a 20–40 s 1080p clip with that person and ≥1 other consenting person, speaking a **fake** PESEL (e.g. `44051401359`), a phone number and a full name. Store it **outside the repo**.
-- [ ] **H4** Record a ≤10 s Polish speech WAV (consenting speaker, fake data) for the audio fixtures (E0.7), or confirm that a Polish TTS voice is installed (`Microsoft Paulina`).
+- [x] **H4** *(done via SAPI TTS: Paulina is installed; see `engine/tests/fixtures/make_speech.ps1`)* Record a ≤10 s Polish speech WAV (consenting speaker, fake data) for the audio fixtures (E0.7), or confirm that a Polish TTS voice is installed (`Microsoft Paulina`).
 
 ---
 
@@ -84,44 +85,44 @@ items first, never P0 items of later blocks.
 
 ### E0 — Foundation
 
-#### [ ] E0.1 Repo bootstrap · P0 · deps: —
+#### [x] E0.1 Repo bootstrap · P0 · deps: —
 Monorepo layout (AGENTS.md §3), `.gitignore` (Python, Node, `models/files/`, `*.db`, `.rw-data/`, `out/`, `release/`, generated media), `.gitattributes` (LF for text, binary for media), a short README (Polish summary + dev quick start), `docs/LICENSES.md` (table header), `docs/DEVIATIONS.md` (empty table listing PLAN vs. current state).
-- [ ] `git status` is clean after the commit. Nothing ignored-but-needed and nothing generated is committed.
-- [ ] The README quick-start commands match AGENTS.md §4.
+- [x] `git status` is clean after the commit. Nothing ignored-but-needed and nothing generated is committed.
+- [x] The README quick-start commands match AGENTS.md §4.
 
-#### [ ] E0.2 Engine skeleton · P0 · deps: E0.1
+#### [x] E0.2 Engine skeleton · P0 · deps: E0.1
 `engine/` uv project (Python 3.12), `rw_engine` package, FastAPI app factory, `GET /health` → `{status, version}`. Typed settings (`pydantic-settings`, `RW_` prefix: data dir defaulting to `%LOCALAPPDATA%\RWAnonimizator`, port, token, log level, model dir). Structured logging with a redaction filter. CLI `rw-engine --port 0` binds to `127.0.0.1` and prints `{"port": N}` as JSON to stdout once it is ready. Bearer-token middleware (token read from env `RW_SESSION_TOKEN`, constant-time compare). Request body limit. ruff, mypy strict and pytest are configured as in AGENTS.md.
-- [ ] `uv run rw-engine --port 0` starts and prints its port. `/health` answers 200 with the token and 401 without it.
-- [ ] Tests: health, auth middleware (missing/wrong/right token), settings load with Polish-diacritic paths.
-- [ ] `ruff`, `ruff format --check` and `mypy` are clean.
+- [x] `uv run rw-engine --port 0` starts and prints its port. `/health` answers 200 with the token and 401 without it.
+- [x] Tests: health, auth middleware (missing/wrong/right token), settings load with Polish-diacritic paths.
+- [x] `ruff`, `ruff format --check` and `mypy` are clean.
 
-#### [ ] E0.3 Desktop skeleton · P0 · deps: E0.1
+#### [x] E0.3 Desktop skeleton · P0 · deps: E0.1
 `apps/desktop/`: electron-vite, React 19, TS strict, ESLint (+`jsx-a11y`, `react-hooks`), Prettier, Vitest + Testing Library, Playwright. Hardened `BrowserWindow` (AGENTS.md §6.10), strict CSP meta (`connect-src` limited to `http://127.0.0.1:*` and `ws://127.0.0.1:*`), navigation/`window.open` blocked. Preload exposes `window.rw` (typed, minimal, with zod-validated IPC).
-- [ ] `pnpm dev` opens a window showing a Polish placeholder page.
-- [ ] Vitest test passes. `pnpm lint` and `pnpm typecheck` are clean.
-- [ ] Unit test asserts the BrowserWindow webPreferences hardening flags.
+- [x] `pnpm dev` opens a window showing a Polish placeholder page. *(dev start checked for errors; the built app is verified by Playwright: lang=pl, heading, CSP, no Node in the renderer)*
+- [x] Vitest test passes. `pnpm lint` and `pnpm typecheck` are clean.
+- [x] Unit test asserts the BrowserWindow webPreferences hardening flags.
 
-#### [ ] E0.4 Engine supervisor (Electron main) · P0 · deps: E0.2, E0.3
+#### [x] E0.4 Engine supervisor (Electron main) · P0 · deps: E0.2, E0.3
 Main process spawns the engine (dev: `uv run rw-engine --port 0` in `engine/`; args array, `shell:false`, `PYTHONUTF8=1`), generates a 256-bit session token and passes it via env, reads the port from stdout, polls `/health`, restarts with backoff (max 3), and kills the engine on app quit. The renderer gets `{baseUrl, token}` through preload. The UI shows "Uruchamianie silnika…" and an error screen with a retry button.
-- [ ] Killing the engine process manually → the app shows the error state, then recovers after a restart.
-- [ ] No orphan `python.exe` after closing the app (checked in Task Manager or with a test).
-- [ ] Unit tests for the port-line parser and the backoff logic.
+- [x] Killing the engine process manually → the app shows the error state, then recovers after a restart. *(E2E kills the interpreter; the app returns to ready with a new pid)*
+- [x] No orphan `python.exe` after closing the app (checked in Task Manager or with a test). *(E2E + supervisor test; a hard `taskkill /F` of Electron is also covered by the engine's stdin-EOF watchdog)*
+- [x] Unit tests for the port-line parser and the backoff logic.
 
-#### [ ] E0.5 CI + single check script · P0 · deps: E0.2, E0.3, **H1**
+#### [~] E0.5 CI + single check script · P0 · deps: E0.2, E0.3, **H1**
 `scripts/check.ps1` runs engine ruff/format/mypy/pytest (fast) and desktop lint/format/typecheck/test, exiting non-zero on the first failure. `.github/workflows/ci.yml` on `windows-latest` runs the same steps, with caches for uv and pnpm.
-- [ ] `scripts/check.ps1` passes locally and fails when a test is deliberately broken (verify, then revert).
-- [ ] CI is green on the first PR. (If H1 isn't done yet: mark `[!]`, continue, and come back later.)
+- [x] `scripts/check.ps1` passes locally and fails when a test is deliberately broken (verify, then revert).
+- [ ] CI is green on the first PR. (If H1 isn't done yet: mark `[!]`, continue, and come back later.) **(needs human)**: the repo is private and `gh` isn't installed, so an agent can't open the PR or read CI. Open the PR for `t/E0-foundation` and check the run.
 
-#### [ ] E0.6 Model manifest + fetcher · P0 · deps: E0.2
+#### [x] E0.6 Model manifest + fetcher · P0 · deps: E0.2
 `models/manifest.yaml` (id, url, sha256, size, code/weights license, `non_commercial` flag). `uv run rw-models fetch [--only id]` downloads into `models/files/` (gitignored), verifies SHA-256, extracts zips, is idempotent, and refuses on a mismatch. Entries: `buffalo_l` (→ `det_10g.onnx`, `w600k_r50.onnx`) and `faster-whisper-small` (and `-medium`, marked optional). Compute the real hashes yourself — don't invent them. Add the LICENSES.md rows.
-- [ ] A fresh `fetch` downloads and verifies everything. A second run downloads nothing.
-- [ ] Unit test: a tampered file → fetch fails with a clear error and the file is not used.
-- [ ] The engine never downloads anything except through this command (grep for hub/download calls).
+- [x] A fresh `fetch` downloads and verifies everything. A second run downloads nothing. *(775 MB in 2m40s; the second run took 1.7 s)*
+- [x] Unit test: a tampered file → fetch fails with a clear error and the file is not used. *(plus `ModelStore` refuses tampered or missing files at runtime)*
+- [x] The engine never downloads anything except through this command (grep for hub/download calls).
 
-#### [ ] E0.7 Test media fixtures · P0 · deps: E0.2
+#### [x] E0.7 Test media fixtures · P0 · deps: E0.2
 Pytest fixtures (session-scoped, cached in `engine/tests/.media-cache/`, gitignored) that **generate**: MP4 H.264 1280×720 25 fps 3 s + AAC tone; MOV H.264 1920×1080 + PCM; MP4 HEVC 720p (skip with a reason if the wheel lacks an encoder); MP3 44.1 kHz 3 s; invalid samples (640×480 MP4, a 0-byte file, a `.mp4` that is really a text file, an MP4 with no streams). Face images: public-domain NASA portraits (≥3 people, ≥2 photos of one person), committed under `engine/tests/fixtures/faces/` with sources in LICENSES.md. Audio: the WAV from H4 or SAPI TTS, plus a transcript JSON.
-- [ ] `uv run pytest tests/test_fixtures.py` generates all clips in <20 s and each one probes as expected.
-- [ ] Sources and licenses of all committed fixtures are documented.
+- [x] `uv run pytest tests/test_fixtures.py` generates all clips in <20 s and each one probes as expected. *(≈4 s from a cold cache; HEVC available in the wheel)*
+- [x] Sources and licenses of all committed fixtures are documented.
 
 ### E1 — UI skeleton (milestone item 1)
 

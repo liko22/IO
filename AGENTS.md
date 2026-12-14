@@ -218,6 +218,11 @@ These protect real people's faces and personal data. They outrank convenience an
 
 ## 8. Windows & toolchain pitfalls (learned the hard way)
 
+- **CRLF from Python on Windows:** `Path.write_text()` and `open(..., "w")` translate `
+` to `
+`.
+  When a script writes repo files, pass `newline="
+"`. (`.gitattributes` normalizes on commit anyway.)
 - **Encoding:** set `PYTHONUTF8=1` for engine processes. Open text files with `encoding="utf-8"`.
   Polish diacritics in paths (`Pulpit`, `Dokumenty`) must work, so test with a path containing `ą ę ś`.
 - **Paths with spaces** must be quoted in PowerShell. In Electron, spawn with an args array and
@@ -236,6 +241,14 @@ These protect real people's faces and personal data. They outrank convenience an
 - **Line endings:** `.gitattributes` enforces LF for source files. Don't commit CRLF churn.
 - **Keyring** on Windows uses Credential Manager. Tests must use an in-memory keyring backend,
   never the real store.
+- **`ELECTRON_RUN_AS_NODE=1` leaks into agent shells** (from the VS Code extension host). It makes
+  Electron run as plain Node, and `pnpm dev` then fails with "electron does not provide an export named
+  BrowserWindow". Unset it first: `Remove-Item Env:ELECTRON_RUN_AS_NODE` (PowerShell) or
+  `unset ELECTRON_RUN_AS_NODE` (bash). Playwright's `_electron.launch` is not affected.
+- **Electron 45 downloads its binary lazily** on first launch (there's no postinstall), so pnpm's
+  build-script approval is not needed for it.
+- **Sandboxed preload:** it must be bundled with all dependencies (`externalizeDeps: false`, CJS output)
+  and may `require` only `electron`.
 - Long-running dev servers belong in background processes. Don't block the session on `pnpm dev`.
 
 ## 9. Git
@@ -243,6 +256,8 @@ These protect real people's faces and personal data. They outrank convenience an
 - Repository: GitHub, with CI on GitHub Actions (`windows-latest`).
 - **One task = one branch = one PR**: branch `t/<task-id>-<slug>` (e.g. `t/E4.2-totp-enroll`),
   Conventional Commits with the task ID in the subject (`feat(auth): E4.2 TOTP enrollment with QR`).
+  **Exception:** when a chain of dependent tasks from one epic is done in a single session (the human
+  can't merge in between), use one epic branch `t/<epic>-<slug>` with **one commit per task**.
 - Commit once checks are green. Push the branch and open a PR with `gh pr create`. The PR body
   links the task and lists the verified DoD items. **The human merges.** Never push to `main`,
   never force-push shared branches, never rewrite history, never use `--no-verify`.

@@ -1,0 +1,125 @@
+# Model manifest. Weights are NOT stored in git (AGENTS.md §6.1, TODO.md E0.6).
+#   uv run rw-models fetch          # all non-optional entries into models/files/, SHA-256 verified
+#   uv run rw-models fetch --all    # also optional ones
+#   uv run rw-models verify
+# Every entry is also listed in docs/LICENSES.md. Hashes were computed locally from the downloads
+# (15.12.2026) unless a note says otherwise.
+version: 1
+models:
+  # --- Faces: detection (SCRFD det_10g) + embeddings (ArcFace w600k_r50), TODO.md D9 -----------
+  - id: insightface-buffalo-l
+    group: faces
+    task: face detection (SCRFD-10GF) and face embeddings (ArcFace R50, WebFace600K)
+    url: https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip
+    sha256: 80ffe37d8a5940d59a7384c201a2a38d4741f2f3c51eef46ebb28218a7b0ca2f
+    size_bytes: 288621354
+    archive: zip
+    extract:
+      - member: det_10g.onnx
+        dest: buffalo_l/det_10g.onnx
+        sha256: 5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91
+      - member: w600k_r50.onnx
+        dest: buffalo_l/w600k_r50.onnx
+        sha256: 4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43
+    code_license: MIT
+    weights_license: non-commercial research only (InsightFace model zoo)
+    non_commercial: true
+    source: https://github.com/deepinsight/insightface/tree/master/model_zoo
+    notes: NON-COMMERCIAL — replace before any commercial use (TODO.md D2, B17).
+
+  # --- ASR: faster-whisper small (default, CPU int8), TODO.md D9 ---------------------------------
+  - id: whisper-small-model
+    group: asr-whisper-small
+    task: speech recognition (CTranslate2 conversion of openai/whisper-small)
+    url: https://huggingface.co/Systran/faster-whisper-small/resolve/main/model.bin
+    sha256: 3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671
+    size_bytes: 483546902
+    dest: whisper-small/model.bin
+    code_license: MIT
+    weights_license: MIT
+    non_commercial: false
+    source: https://huggingface.co/Systran/faster-whisper-small
+  - id: whisper-small-config
+    group: asr-whisper-small
+    task: speech recognition (model config)
+    url: https://huggingface.co/Systran/faster-whisper-small/resolve/main/config.json
+    sha256: b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828
+    size_bytes: 2370
+    dest: whisper-small/config.json
+    code_license: MIT
+    weights_license: MIT
+    non_commercial: false
+    source: https://huggingface.co/Systran/faster-whisper-small
+  - id: whisper-small-tokenizer
+    group: asr-whisper-small
+    task: speech recognition (tokenizer)
+    url: https://huggingface.co/Systran/faster-whisper-small/resolve/main/tokenizer.json
+    sha256: fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab
+    size_bytes: 2203239
+    dest: whisper-small/tokenizer.json
+    code_license: MIT
+    weights_license: MIT
+    non_commercial: false
+    source: https://huggingface.co/Systran/faster-whisper-small
+  - id: whisper-small-vocabulary
+    group: asr-whisper-small
+    task: speech recognition (vocabulary)
+    url: https://huggingface.co/Systran/faster-whisper-small/resolve/main/vocabulary.txt
+    sha256: 34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913
+    size_bytes: 459861
+    dest: whisper-small/vocabulary.txt
+    code_license: MIT
+    weights_license: MIT
+    non_commercial: false
+    source: https://huggingface.co/Systran/faster-whisper-small
+
+  # --- ASR: faster-whisper medium (optional, better Polish, ~3x slower on CPU) ------------------
+  - id: whisper-medium-model
+    group: asr-whisper-medium
+    task: speech recognition (CTranslate2 conversion of openai/whisper-medium)
+    url: https://huggingface.co/Systran/faster-whisper-medium/resolve/main/model.bin
+    sha256: 9b45e1009dcc4ab601eff815b61d80e60ce3fd8c74c1a14f4a282258286b51ae
+    size_bytes: 1527906378
+    dest: whisper-medium/model.bin
+    optional: true
+    code_license: MIT
+    weights_license: MIT
+    non_commercial: false
+    source: https://huggingface.co/Systran/faster-whisper-medium
+    notes: Hash taken from the Hugging Face LFS object id (SHA-256), not recomputed locally; fetch verifies it.
+  - id: whisper-medium-config
+    group: asr-whisper-medium
+    task: speech recognition (model config)
+    url: https://huggingface.co/Systran/faster-whisper-medium/resolve/main/config.json
+    sha256: 3622a2ddc41ec0e0fd4e68c13c6830f03b90c38d89aaad184de02c8c642cf807
+    size_bytes: 2257
+    dest: whisper-medium/config.json
+    optional: true
+    code_license: MIT
+    weights_license: MIT
+    non_commercial: false
+    source: https://huggingface.co/Systran/faster-whisper-medium
+  - id: whisper-medium-tokenizer
+    group: asr-whisper-medium
+    task: speech recognition (tokenizer)
+    url: https://huggingface.co/Systran/faster-whisper-medium/resolve/main/tokenizer.json
+    sha256: fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab
+    size_bytes: 2203239
+    dest: whisper-medium/tokenizer.json
+    optional: true
+    code_license: MIT
+    weights_license: MIT
+    non_commercial: false
+    source: https://huggingface.co/Systran/faster-whisper-medium
+  - id: whisper-medium-vocabulary
+    group: asr-whisper-medium
+    task: speech recognition (vocabulary)
+    url: https://huggingface.co/Systran/faster-whisper-medium/resolve/main/vocabulary.txt
+    sha256: 34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913
+    size_bytes: 459861
+    dest: whisper-medium/vocabulary.txt
+    optional: true
+    code_license: MIT
+    weights_license: MIT
+    non_commercial: false
+    source: https://huggingface.co/Systran/faster-whisper-medium
