@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from rw_engine.api.app import create_app
 from rw_engine.config import Settings
+from tests.media import MediaFixtures
 
 
 @pytest.fixture
@@ -33,3 +34,9 @@ def client(settings: Settings, token: str) -> TestClient:
 @pytest.fixture
 def anon_client(settings: Settings) -> TestClient:
     return TestClient(create_app(settings))
+
+
+@pytest.fixture(scope="session")
+def media() -> MediaFixtures:
+    """Generated media clips (cached across runs) and committed fixtures; see tests/media.py."""
+    return MediaFixtures()
