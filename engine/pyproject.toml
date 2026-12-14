@@ -1,0 +1,61 @@
+[project]
+name = "rw-engine"
+version = "0.1.0"
+description = "RW Anonimizator - local processing engine (pseudonymisation of video and audio)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "uvicorn>=0.32",
+]
+
+[project.scripts]
+rw-engine = "rw_engine.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["rw_engine"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "S", "C4", "SIM", "RUF", "PTH", "ASYNC"]
+ignore = [
+    "S101",                        # asserts for internal invariants and tests
+    "RUF001", "RUF002", "RUF003",  # Polish diacritics in strings/comments are intentional
+    "B008",                        # FastAPI Depends() in argument defaults
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S108", "S310", "S603"]
+"rw_engine/errors.py" = ["S105"]  # error *codes* like AUTH_TOKEN_INVALID are not secrets
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_ignores = true
+files = ["rw_engine", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "models: needs model weights (run `uv run rw-models fetch`)",
+    "slow: takes longer than ~10 s",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "hypothesis>=6.173.3",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-timeout>=2.4.0",
+    "ruff>=0.17.7",
+]
