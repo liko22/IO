@@ -57,6 +57,7 @@ E0 (foundation) and E10 (integration + demo) are what make 1–9 demonstrable.
 - Q1: Should the reporter's *own registered name* be exempt from beeping when spoken? (default: **no**, it gets beeped too; fail-closed)
 - Q2: Is output H.264 acceptable for H.265 input if the PyAV wheel lacks an HEVC encoder? (default: yes, logged as a warning)
 - Q3: Are the input parameters in D15/E5.2 accepted? (default: yes)
+- Q4: The PyAV 19.1 wheel bundles an FFmpeg build **configured with GPL components (libx264/libx265)**, so the engine ships GPL code whichever encoder we call. Is that acceptable for this university project? If not, the only clean fix is a custom LGPL FFmpeg build for PyAV (costly; would go to the backlog). (default until answered: accept, and record it in LICENSES.md; for output prefer `libx264`/`libx265` for quality, falling back to `h264_mf`/`hevc_mf`; decide before E6.2)
 
 ## Human-only tasks (no agent can do these)
 

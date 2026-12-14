@@ -7,6 +7,10 @@ Rows marked **NON-COMMERCIAL** must be replaced before any commercial use (TODO.
 
 | Name | Version / file | Code license | Weights license | Source | Notes |
 |---|---|---|---|---|---|
+| InsightFace `buffalo_l` → SCRFD `det_10g.onnx` | v0.7 release | MIT | **NON-COMMERCIAL** (research only) | github.com/deepinsight/insightface | face detection; replace before any commercial use (D2, B17) |
+| InsightFace `buffalo_l` → ArcFace `w600k_r50.onnx` | v0.7 release | MIT | **NON-COMMERCIAL** (research only; trained on WebFace600K) | github.com/deepinsight/insightface | face embeddings for reporter matching; same caveat |
+| faster-whisper small (CTranslate2) | Systran/faster-whisper-small | MIT | MIT (OpenAI Whisper) | huggingface.co/Systran/faster-whisper-small | default ASR |
+| faster-whisper medium (CTranslate2) | Systran/faster-whisper-medium | MIT | MIT (OpenAI Whisper) | huggingface.co/Systran/faster-whisper-medium | optional ASR (`--all`) |
 
 ## Engine (Python) — direct dependencies
 
@@ -16,6 +20,9 @@ Rows marked **NON-COMMERCIAL** must be replaced before any commercial use (TODO.
 | uvicorn | 0.57 | BSD-3-Clause | ASGI server |
 | pydantic | 2.14 | MIT | schemas, validation |
 | pydantic-settings | 2.16 | MIT | typed `RW_*` settings |
+| PyYAML | 6.x | MIT | model manifest |
+| numpy | 2.5 | BSD-3-Clause | arrays (frames, audio) |
+| av (PyAV) | 19.1 | BSD-3-Clause (bindings) | FFmpeg 9.1 bindings. ⚠ **The wheel's bundled FFmpeg build includes libx264 and libx265 (GPL-2.0+)**, so the shipped binary is GPL as a whole. This applies whichever encoder is called; avoiding it needs a custom LGPL build. Open decision: TODO.md Q4. |
 | *dev:* pytest, pytest-timeout, hypothesis, httpx2, ruff, mypy | see `uv.lock` | MIT / MPL-2.0 (hypothesis) / BSD-3 (httpx2) | tests, lint, types |
 
 ## Desktop (Node) — direct dependencies
@@ -37,3 +44,6 @@ Rows marked **NON-COMMERCIAL** must be replaced before any commercial use (TODO.
 
 | File | Source | License | Notes |
 |---|---|---|---|
+| `engine/tests/fixtures/faces/{armstrong,aldrin,ride}_{1,2}.jpg`, `glenn_1.jpg`, `jemison_1.jpg` | Official NASA astronaut portraits (Wikimedia Commons), taken over from the `io-projekt2` reference fixtures | Public domain (work of the US federal government, NASA) | 5 people, 3 of them with 2 photos (reporter-matching genuine pairs). Used only for detector/embedding tests. |
+| `engine/tests/fixtures/audio/*.wav`, `transcripts.json` | Generated offline by `engine/tests/fixtures/make_speech.ps1` (Windows SAPI voices Paulina pl-PL, Zira en-US) from `speech.json` | Own material | All names and numbers are fictitious; 44051401359 is a widely published test PESEL. |
+| Generated clips (`engine/tests/.media-cache/`) | `engine/tests/media.py` (PyAV, synthetic patterns and tones) | Own material, not committed | Regenerated on demand. |
