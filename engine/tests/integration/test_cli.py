@@ -14,10 +14,11 @@ from pathlib import Path
 import pytest
 
 
-def _spawn(env_overrides: dict[str, str], tmp_path: Path) -> subprocess.Popen[str]:
+def _spawn(env_overrides: dict[str, str], tmp_path: Path, *extra: str) -> subprocess.Popen[str]:
     env = {**os.environ, "PYTHONUTF8": "1", "RW_DATA_DIR": str(tmp_path / "dane ąę"), **env_overrides}
     return subprocess.Popen(
-        [sys.executable, "-m", "rw_engine.cli", "--port", "0"],
+        [sys.executable, "-m", "rw_engine.cli", "--port", "0", *extra],
+        stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -33,8 +34,12 @@ def test_engine_prints_port_and_serves_health(tmp_path: Path) -> None:
     try:
         assert proc.stdout is not None
         line = proc.stdout.readline()
-        port = json.loads(line)["port"]
+        ready = json.loads(line)
+        port = ready["port"]
         assert isinstance(port, int) and port > 0
+        # On Windows the venv python.exe is a launcher that spawns the real interpreter, so the
+        # reported pid can differ from proc.pid. It must still be a real process id.
+        assert isinstance(ready["pid"], int) and ready["pid"] > 0
 
         req = urllib.request.Request(
             f"http://127.0.0.1:{port}/health", headers={"Authorization": f"Bearer {token}"}
@@ -63,3 +68,16 @@ def test_engine_refuses_to_start_without_token(tmp_path: Path) -> None:
     )
     assert proc.returncode == 2
     assert proc.stdout == ""
+
+
+@pytest.mark.timeout(30)
+def test_engine_exits_when_stdin_closes(tmp_path: Path) -> None:
+    proc = _spawn({"RW_SESSION_TOKEN": secrets.token_urlsafe(32)}, tmp_path, "--exit-on-stdin-eof")
+    try:
+        assert proc.stdout is not None and proc.stdin is not None
+        json.loads(proc.stdout.readline())  # wait until ready
+        proc.stdin.close()  # what happens when Electron dies
+        assert proc.wait(timeout=15) == 0
+    finally:
+        if proc.poll() is None:
+            proc.kill()
