@@ -51,6 +51,7 @@ E0 (foundation) and E10 (integration + demo) are what make 1–9 demonstrable.
 | D14 | **No review/approval gate in M1.** A job runs analysis + render in one go. Export is restricted to EDITOR/ADMIN. The review editor is backlog (B2). | assumed (deadline) — confirm |
 | D15 | Input parameters: see E5.2 (720p–4K, ≤30 min, 15–60 fps, ≤10 GB, …). Values not stated in the requirements are marked *assumed*. | PLAN §5.1 + assumed — confirm |
 | D16 | RBAC matrix: see E3.4. | assumed — confirm |
+| D17 | **Plain UI in M1: function over form.** Browser-default look plus one small global stylesheet (layout, spacing, readable font): no design system, theming, icons, animations, dark mode or visual polish. The cheap accessibility semantics React Aria provides stay (labels, keyboard operation, `role="alert"`, `aria-live`, `lang="pl"`). Per-screen axe checks are replaced by **one axe sweep over all screens in E10.1**. Styling and the full WCAG pass are backlog (B18). | user |
 
 ## Open questions (ask the instructor/user; don't block on them — use the assumed default)
 
@@ -108,10 +109,10 @@ Main process spawns the engine (dev: `uv run rw-engine --port 0` in `engine/`; a
 - [x] No orphan `python.exe` after closing the app (checked in Task Manager or with a test). *(E2E + supervisor test; a hard `taskkill /F` of Electron is also covered by the engine's stdin-EOF watchdog)*
 - [x] Unit tests for the port-line parser and the backoff logic.
 
-#### [~] E0.5 CI + single check script · P0 · deps: E0.2, E0.3, **H1**
+#### [x] E0.5 CI + single check script · P0 · deps: E0.2, E0.3, **H1**
 `scripts/check.ps1` runs engine ruff/format/mypy/pytest (fast) and desktop lint/format/typecheck/test, exiting non-zero on the first failure. `.github/workflows/ci.yml` on `windows-latest` runs the same steps, with caches for uv and pnpm.
 - [x] `scripts/check.ps1` passes locally and fails when a test is deliberately broken (verify, then revert).
-- [ ] CI is green on the first PR. (If H1 isn't done yet: mark `[!]`, continue, and come back later.) **(needs human)**: the repo is private and `gh` isn't installed, so an agent can't open the PR or read CI. Open the PR for `t/E0-foundation` and check the run.
+- [x] CI is green on the first PR. *(confirmed by the human on PR #1; the repo is private and `gh` isn't installed, so agents can't read CI themselves)*
 
 #### [x] E0.6 Model manifest + fetcher · P0 · deps: E0.2
 `models/manifest.yaml` (id, url, sha256, size, code/weights license, `non_commercial` flag). `uv run rw-models fetch [--only id]` downloads into `models/files/` (gitignored), verifies SHA-256, extracts zips, is idempotent, and refuses on a mismatch. Entries: `buffalo_l` (→ `det_10g.onnx`, `w600k_r50.onnx`) and `faster-whisper-small` (and `-medium`, marked optional). Compute the real hashes yourself — don't invent them. Add the LICENSES.md rows.
@@ -126,15 +127,14 @@ Pytest fixtures (session-scoped, cached in `engine/tests/.media-cache/`, gitigno
 
 ### E1 — UI skeleton (milestone item 1)
 
-#### [ ] E1.1 i18n + base components · P0 · deps: E0.3
-`react-i18next` with `pl` only, namespaced JSON in `i18n/pl/`, `<html lang="pl">`, `pl-PL` date and number formats. A test fails on any missing key, on keys used in code but absent from JSON, and on wrong Polish plural forms (1 plik / 2 pliki / 5 plików). Base components on React Aria Components: Button, TextField, PasswordField, Select, Switch, Checkbox, Dialog (with focus trap), Table, Toast region (`aria-live="polite"`), Alert (`role="alert"`), ProgressBar, FileField (shows the chosen path; opens the native dialog through preload).
-- [ ] Vitest tests for each component (keyboard activation, labelling).
+#### [ ] E1.1 i18n + minimal component wrappers · P0 · deps: E0.3
+`react-i18next` with `pl` only, namespaced JSON in `i18n/pl/`, `<html lang="pl">`, `pl-PL` date and number formats. A test fails on any missing key, on keys used in code but absent from JSON, and on wrong Polish plural forms (1 plik / 2 pliki / 5 plików). Components (D17): use React Aria Components **directly** in features; add a thin, unstyled wrapper in `components/` only when it carries logic or is repeated: **FormField** (label + input + error text tied via `aria-describedby`), **FileField** (shows the chosen path; opens the native dialog through preload), **Notice** (`role="alert"` / `role="status"` region). Add others only when a feature task needs them. One global `styles.css` (≤ ~80 lines: layout, spacing, readable font, `:focus-visible` left at browser default).
+- [ ] Vitest tests for the wrappers that have logic (FormField error wiring, FileField).
 - [ ] The i18n completeness test exists and passes.
 
 #### [ ] E1.2 App shell + routing + API client · P0 · deps: E1.1, E0.4
 Layout with a skip link, landmarks (`header`/`nav`/`main`), and navigation: **Import / Zadania**, **Reporterzy**, **Użytkownicy** (ADMIN only), **Moje konto**, **Wyloguj**. Router with an auth guard (unauthenticated → login; role-gated routes → "Brak uprawnień" screen). Typed API client: base URL and token from preload, session token header, maps error codes to i18n, and handles 401 globally by sending the user to the login screen. Placeholder pages for every route.
-- [ ] Keyboard-only: every nav item is reachable, with visible focus and a working skip link.
-- [ ] Playwright + axe on the shell (logged-out login placeholder) → 0 A/AA violations.
+- [ ] Playwright: logged-out start lands on the login placeholder; nav items are real links/buttons (reachable by Tab).
 
 #### [ ] E1.3 Generated API types · P1 · deps: E1.2, E3.3
 `pnpm gen:api` dumps the engine OpenAPI → `openapi-typescript` → `lib/api/schema.d.ts`. The API client uses these types. A CI check fails if the generated file is stale.
@@ -192,7 +192,6 @@ ADMIN only: `GET /admin/users`, `POST /admin/users {login, display_name, role, t
 #### [ ] E3.6 UI: first-run wizard, login, users, my account · P0 · deps: E1.2, E3.5, E4.2
 Screens: first-run "Utwórz konto administratora", login, forced password change, users list (Table) with a create dialog, edit role, deactivate, reset, and "Moje konto" (change password). Polish validation messages tied to their fields (`aria-describedby`), and the lockout message shows the remaining time.
 - [ ] Playwright: first run → admin created → TOTP (E4.4) → create an OPERATOR → log out → OPERATOR logs in and **does not** see "Użytkownicy".
-- [ ] axe: 0 violations on each screen. Every form can be completed with the keyboard alone.
 
 ### E4 — 2FA TOTP (milestone item 5)
 
@@ -212,7 +211,6 @@ Screens: first-run "Utwórz konto administratora", login, forced password change
 #### [ ] E4.4 UI: enrollment + verification · P0 · deps: E4.2, E1.2
 Enrollment screen: QR image (inline SVG, `role="img"`, Polish `aria-label`), the manual key grouped in 4-character blocks with a copy button, a 6-digit input (`inputmode="numeric"`, `autocomplete="one-time-code"`), then the recovery-codes screen (copy/save to a .txt file via the native dialog, and "Zapisałem kody" confirmation required). Verification screen with a "Użyj kodu zapasowego" toggle.
 - [ ] Playwright: enrollment completed using codes computed with `otpauth` from the manual key.
-- [ ] axe: 0 violations.
 - [ ] **(needs human)** The QR scans in Google/Microsoft Authenticator on a real phone, the shown code logs in, and the account label reads "RW Anonimizator (login)".
 
 ### E5 — Import, validation, reporter data (milestone item 2)
@@ -248,7 +246,6 @@ A pure function `validate(info, path) -> list[ValidationIssue]` (error/warning, 
 #### [ ] E5.4 UI: import screen · P0 · deps: E5.3, E1.2
 "Nowe zadanie": choose a file (native dialog via preload, filters `*.mp4;*.mov;*.mp3`, plus drag-and-drop), probe summary (format, codec, resolution, fps, duration in Polish formatting), errors/warnings listed with icon + text (not colour alone), settings form (Twarze, Dane wrażliwe w mowie, reporter multi-select, language), start button disabled while errors exist.
 - [ ] Playwright: an invalid fixture shows the Polish error. A valid one creates a job and moves to the progress view.
-- [ ] axe: 0 violations.
 
 #### [ ] E5.5 Reporter registry API · P0 · deps: E2.2, E3.4, E7.5
 `GET/POST /reporters`, `PATCH/DELETE /reporters/{id}`, `POST /reporters/{id}/photos {path}`. Photo pipeline: decode (JPEG/PNG, max 20 MB), detect faces → **exactly one** face is required (`REPORTER_PHOTO_NO_FACE` / `REPORTER_PHOTO_MULTIPLE_FACES`), face ≥ 112 px tall (`REPORTER_PHOTO_FACE_TOO_SMALL`), sharpness check (variance of Laplacian ≥ threshold → `REPORTER_PHOTO_BLURRY`), then compute an ArcFace embedding and store it **field-encrypted**. **The photo itself is not stored** (privacy; only the embedding plus a quality score). A reporter needs ≥1 embedding to be selectable in a job (D7).
@@ -257,7 +254,7 @@ A pure function `validate(info, path) -> list[ValidationIssue]` (error/warning, 
 
 #### [ ] E5.6 UI: reporters screen · P0 · deps: E5.5, E1.2
 List of reporters (name, number of photos, "gotowy" status), add/rename/delete, "Dodaj zdjęcie" (native dialog) with Polish errors. EDITOR/ADMIN can edit. OPERATOR sees the list read-only.
-- [ ] Playwright: add a reporter and upload a fixture photo → the status becomes "gotowy". axe: 0 violations.
+- [ ] Playwright: add a reporter and upload a fixture photo → the status becomes "gotowy".
 
 ### E6 — FFmpeg video/audio pipeline (milestone item 6)
 
@@ -277,7 +274,7 @@ List of reporters (name, number of photos, "gotowy" status), add/rename/delete, 
 
 #### [ ] E6.4 UI: jobs list + progress + export · P0 · deps: E6.3, E1.2
 "Zadania": a table (file name, status, created, by whom). Progress view with a ProgressBar + `aria-live` stage announcements, cancel, and a result summary (e.g. "Zamaskowano 3 twarze", "Wypikano 4 fragmenty" — Polish plurals). "Eksportuj" opens the native save dialog, shown only to EDITOR/ADMIN.
-- [ ] Playwright: run a job on a fixture to DONE, then export. axe: 0 violations.
+- [ ] Playwright: run a job on a fixture to DONE, then export.
 
 ### E7 — Face detection & blurring (milestone item 7)
 
@@ -348,6 +345,7 @@ MP3 input skips the video stages, gets the audio stage, and outputs MP3 with the
 #### [ ] E10.1 End-to-end test · P0 · deps: all P0 above
 Playwright (real app + engine + models): first run → admin + TOTP → create an EDITOR → EDITOR logs in with TOTP → registers a reporter with a fixture photo → imports a synthetic clip (reporter + stranger + TTS audio with a fake PESEL) → runs the job → exports. Engine-side assertions on the output: stranger blurred, reporter visible, beep present.
 - [ ] Passes locally. In CI, run it if the models are cached, otherwise mark it `[!]` with the reason.
+- [ ] **One axe sweep (D17):** the E2E visits every screen once and asserts 0 axe A/AA violations; fixes stay semantic (labels, roles), not visual.
 
 #### [ ] E10.2 Demo script · P0 · deps: E10.1
 `docs/DEMO.md`: a step-by-step walkthrough of all 9 milestone items with the H3 material (≤ 10 min), including the phone QR scan and the expected results. Run through it once fully by hand.
@@ -378,3 +376,4 @@ Update `docs/DEVIATIONS.md` (what's done, what was simplified and why: D13, D14,
 - **B15** Selectable mask types: pixelation, solid box. Warn in the UI about weak blur.
 - **B16** Settings presets ("Reportaż uliczny", "Wywiad"), saved by ADMIN (PLAN §5.4).
 - **B17** Replace non-commercial weights (SCRFD/ArcFace) with permissively licensed ones if the project ever goes beyond the course.
+- **B18** UI styling and design pass (layout, visual hierarchy, icons, the timeline editor's look), plus a full WCAG 2.1 AA audit with NVDA (PLAN §5.10). Deferred by D17.
