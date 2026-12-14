@@ -4,6 +4,7 @@
   "private": true,
   "description": "RW Anonimizator - desktopowa aplikacja do pseudonimizacji wideo i audio",
   "main": "./out/main/index.js",
+  "packageManager": "pnpm@12.18.0",
   "type": "module",
   "scripts": {
     "dev": "electron-vite dev",
@@ -46,5 +47,8 @@
     "typescript-eslint": "^8.75.0",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
