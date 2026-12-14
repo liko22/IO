@@ -236,6 +236,14 @@ These protect real people's faces and personal data. They outrank convenience an
 - **Line endings:** `.gitattributes` enforces LF for source files. Don't commit CRLF churn.
 - **Keyring** on Windows uses Credential Manager. Tests must use an in-memory keyring backend,
   never the real store.
+- **`ELECTRON_RUN_AS_NODE=1` leaks into agent shells** (from the VS Code extension host). It makes
+  Electron run as plain Node, and `pnpm dev` then fails with "electron does not provide an export named
+  BrowserWindow". Unset it first: `Remove-Item Env:ELECTRON_RUN_AS_NODE` (PowerShell) or
+  `unset ELECTRON_RUN_AS_NODE` (bash). Playwright's `_electron.launch` is not affected.
+- **Electron 45 downloads its binary lazily** on first launch (there's no postinstall), so pnpm's
+  build-script approval is not needed for it.
+- **Sandboxed preload:** it must be bundled with all dependencies (`externalizeDeps: false`, CJS output)
+  and may `require` only `electron`.
 - Long-running dev servers belong in background processes. Don't block the session on `pnpm dev`.
 
 ## 9. Git

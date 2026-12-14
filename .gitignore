@@ -45,3 +45,6 @@ engine/tests/.media-cache/
 Thumbs.db
 *.log
 .idea/
+
+# Scratch files from local smoke runs
+*.tmp

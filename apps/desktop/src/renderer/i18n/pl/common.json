@@ -1,0 +1,8 @@
+{
+  "appName": "RW Anonimizator",
+  "placeholder": {
+    "heading": "RW Anonimizator",
+    "description": "Szkielet aplikacji. Kolejne ekrany pojawią się w następnych zadaniach.",
+    "version": "Wersja {{version}}"
+  }
+}
