@@ -22,6 +22,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   retry.mockClear();
+  window.location.hash = '';
   Object.defineProperty(window, 'rw', {
     configurable: true,
     value: {
@@ -38,24 +39,33 @@ beforeEach(() => {
   });
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue({ json: () => Promise.resolve({ version: '0.1.0' }) }),
+    vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ status: 'ok', version: '0.1.0' }), { status: 200 }),
+      ),
   );
 });
 
-it('shows the starting state, then the app once the engine is ready', async () => {
+it('shows the starting state, then the login screen once the engine is ready', async () => {
   render(<App />);
   expect(await screen.findByRole('status')).toHaveTextContent('Uruchamianie silnika');
 
   act(() => {
     emit(READY);
   });
+  expect(await screen.findByRole('heading', { name: 'Logowanie' })).toBeInTheDocument();
+  expect(window.location.hash).toBe('#/login');
   expect(await screen.findByText('Wersja 1.2.3')).toBeInTheDocument();
   expect(
     await screen.findByText('Silnik przetwarzania działa (wersja 0.1.0).'),
   ).toBeInTheDocument();
-  expect(fetch).toHaveBeenCalledWith('http://127.0.0.1:5555/health', {
-    headers: { Authorization: `Bearer ${'t'.repeat(43)}` },
-  });
+  expect(fetch).toHaveBeenCalledWith(
+    'http://127.0.0.1:5555/health',
+    expect.objectContaining({
+      headers: expect.objectContaining({ Authorization: `Bearer ${'t'.repeat(43)}` }) as unknown,
+    }),
+  );
 });
 
 it('shows a Polish error with a retry button when the engine failed', async () => {

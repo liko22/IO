@@ -21,9 +21,18 @@ Rows marked **NON-COMMERCIAL** must be replaced before any commercial use (TODO.
 | pydantic | 2.14 | MIT | schemas, validation |
 | pydantic-settings | 2.16 | MIT | typed `RW_*` settings |
 | PyYAML | 6.x | MIT | model manifest |
+| sqlcipher3-wheels | 0.5.7 (SQLCipher 4.12 community) | zlib/libpng (bindings); SQLCipher BSD-3-Clause | encrypted SQLite (D5) |
+| SQLAlchemy | 2.1 | MIT | DB engine/ORM |
+| alembic | 1.20 | MIT | schema migrations |
+| argon2-cffi | 25.1 | MIT | Argon2id password hashing |
+| pyotp | 2.12 | MIT | TOTP code generation (RFC 6238); matching and replay protection are our own |
+| segno | 1.6 | BSD-3-Clause | QR code rendering (SVG), locally |
+| keyring | 25.7 | MIT | DB/field keys in Windows Credential Manager |
+| cryptography | 51.0 | Apache-2.0 OR BSD-3-Clause | AES-256-GCM field encryption, HKDF |
 | numpy | 2.5 | BSD-3-Clause | arrays (frames, audio) |
 | av (PyAV) | 19.1 | BSD-3-Clause (bindings) | FFmpeg 9.1 bindings. ⚠ **The wheel's bundled FFmpeg build includes libx264 and libx265 (GPL-2.0+)**, so the shipped binary is GPL as a whole. This applies whichever encoder is called; avoiding it needs a custom LGPL build. Open decision: TODO.md Q4. |
 | *dev:* pytest, pytest-timeout, hypothesis, httpx2, ruff, mypy | see `uv.lock` | MIT / MPL-2.0 (hypothesis) / BSD-3 (httpx2) | tests, lint, types |
+| *dev:* zxing-cpp | 3.2 | Apache-2.0 | decodes the generated QR in tests (E4.2) |
 
 ## Desktop (Node) — direct dependencies
 
@@ -33,12 +42,22 @@ Rows marked **NON-COMMERCIAL** must be replaced before any commercial use (TODO.
 | react-aria-components | 1.23 | Apache-2.0 | accessible UI primitives |
 | i18next, react-i18next | 27.2 / 18.0 | MIT | Polish UI strings |
 | zod | 4.6 | MIT | IPC/API validation |
+| react-router | 8.5 | MIT | hash routing, auth/role guards |
+| @tanstack/react-query | 5.108 | MIT | server state (engine API) |
+| zustand | 5.1 | MIT | client state (in-memory session) |
 | *dev:* electron | 45.7 | MIT | desktop runtime |
 | *dev:* electron-vite, vite, @vitejs/plugin-react | 6.0 / 8.4 / 6.3 | MIT | build |
 | *dev:* typescript | 6.0 | Apache-2.0 | types (pinned to 6.x: typescript-eslint needs the JS compiler API) |
 | *dev:* eslint, typescript-eslint, eslint-plugin-jsx-a11y, eslint-plugin-react-hooks, prettier | see lockfile | MIT | lint/format |
 | *dev:* vitest, jsdom, @testing-library/* | see lockfile | MIT | unit tests |
 | *dev:* @playwright/test | 1.66 | Apache-2.0 | E2E |
+
+## Bundled data
+
+| File | Source | License | Notes |
+|---|---|---|---|
+| `engine/rw_engine/auth/data/common_passwords.txt` (part 1) | First 1000 entries of SecLists `Passwords/Common-Credentials/10k-most-common.txt` (github.com/danielmiessler/SecLists), downloaded once on 2026-12-15 (sha256 recorded in the file header) | MIT (© 2018 Daniel Miessler) | Common-password blocklist for the password policy (E3.1). Rebuild with `engine/scripts/build_common_passwords.py`, which never downloads anything. |
+| same file (part 2), `engine/scripts/pl_common_passwords.txt` | Written for this project | Own material | 118 common Polish passwords and keyboard patterns. |
 
 ## Committed media fixtures
 

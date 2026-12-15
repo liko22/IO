@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -12,11 +14,23 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.cors import CORSMiddleware
 
 from rw_engine import __version__
+from rw_engine.api import auth, setup, totp
 from rw_engine.api.middleware import BodySizeLimitMiddleware, TokenAuthMiddleware
+from rw_engine.auth.lockout import LockoutPolicy
+from rw_engine.auth.passwords import PasswordHasher
+from rw_engine.auth.sessions import SessionPolicy
+from rw_engine.clock import Clock, system_clock
 from rw_engine.config import Settings
+from rw_engine.crypto import keys
+from rw_engine.crypto.field import FieldCipher
 from rw_engine.errors import ApiError, ErrorCode, error_body
+from rw_engine.storage import migrate
+from rw_engine.storage.db import open_database
 
 log = logging.getLogger(__name__)
+
+#: Every router the app serves. Register new routers here: the RBAC test walks this list.
+ROUTERS = (setup.router, auth.router, totp.router)
 
 
 class HealthResponse(BaseModel):
@@ -24,11 +38,41 @@ class HealthResponse(BaseModel):
     version: str
 
 
-def create_app(settings: Settings) -> FastAPI:
+def create_app(settings: Settings, *, clock: Clock = system_clock) -> FastAPI:
     if settings.session_token is None:
         raise ValueError("RW_SESSION_TOKEN must be set")
 
-    app = FastAPI(title="RW Anonimizator engine", version=__version__, docs_url=None, redoc_url=None)
+    # Open the encrypted DB and bring its schema to head before serving anything. Key or DB
+    # problems raise EngineError (DB_KEY_INVALID, DB_KEY_MISSING, KEYSTORE_UNAVAILABLE).
+    db = open_database(settings)
+    try:
+        migrate.upgrade(db)
+    except BaseException:
+        db.dispose()
+        raise
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        try:
+            yield
+        finally:
+            db.dispose()
+
+    app = FastAPI(
+        title="RW Anonimizator engine",
+        version=__version__,
+        docs_url=None,
+        redoc_url=None,
+        lifespan=lifespan,
+    )
+    app.state.db = db
+    app.state.settings = settings
+    app.state.password_hasher = PasswordHasher.from_settings(settings)
+    # Field encryption (TOTP secrets, embeddings); key problems are EngineErrors like the DB key's.
+    app.state.field_cipher = FieldCipher.from_secret(keys.field_key_secret(settings))
+    app.state.clock = clock
+    app.state.session_policy = SessionPolicy.from_settings(settings)
+    app.state.lockout_policy = LockoutPolicy.from_settings(settings)
 
     @app.exception_handler(ApiError)
     async def _api_error(_: Request, exc: ApiError) -> JSONResponse:
@@ -54,6 +98,9 @@ def create_app(settings: Settings) -> FastAPI:
     async def health() -> HealthResponse:
         return HealthResponse(status="ok", version=__version__)
 
+    for router in ROUTERS:
+        app.include_router(router)
+
     # Last added = outermost. CORS must be outermost so preflight requests (which carry no
     # Authorization header) are answered before the token check.
     app.add_middleware(TokenAuthMiddleware, token=settings.session_token.get_secret_value())
@@ -62,6 +109,7 @@ def create_app(settings: Settings) -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
         allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
-        allow_headers=["Authorization", "Content-Type"],
+        # Authorization carries the launch token; X-RW-Session the user's session token (E3.3).
+        allow_headers=["Authorization", "Content-Type", "X-RW-Session"],
     )
     return app

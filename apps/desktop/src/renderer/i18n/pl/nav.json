@@ -1,0 +1,15 @@
+{
+  "skipLink": "Przejdź do treści",
+  "label": "Nawigacja główna",
+  "jobs": "Import / Zadania",
+  "reporters": "Reporterzy",
+  "users": "Użytkownicy",
+  "account": "Moje konto",
+  "logout": "Wyloguj",
+  "loggedInAs": "Zalogowano: {{name}} ({{role}})",
+  "roles": {
+    "ADMIN": "Administrator",
+    "EDITOR": "Redaktor",
+    "OPERATOR": "Operator"
+  }
+}

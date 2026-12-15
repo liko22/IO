@@ -1,0 +1,11 @@
+{
+  "fileField": {
+    "choose": "Wybierz plik…",
+    "none": "Nie wybrano pliku",
+    "dialogTitle": "Wybierz plik",
+    "filters": {
+      "media": "Pliki wideo i audio (MP4, MOV, MP3)",
+      "image": "Zdjęcia (JPG, PNG)"
+    }
+  }
+}

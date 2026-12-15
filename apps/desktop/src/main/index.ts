@@ -1,9 +1,17 @@
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { app, BrowserWindow, ipcMain, session, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, session, type IpcMainInvokeEvent } from 'electron';
 
-import { AppInfoSchema, IpcChannel, type AppInfo, type EngineStatus } from '../shared/ipc';
+import {
+  AppInfoSchema,
+  IpcChannel,
+  OpenFileRequestSchema,
+  type AppInfo,
+  type EngineStatus,
+  type OpenFileResult,
+} from '../shared/ipc';
+import { buildOpenDialogOptions } from './dialogs';
 import { EngineSupervisor } from './engine';
 import { installNavigationGuards, isAppUrl, secureWebPreferences } from './security';
 
@@ -46,6 +54,19 @@ function registerIpc(): void {
     assertTrustedSender(event);
     if (supervisor.getStatus().state === 'failed') supervisor.start();
   });
+  ipcMain.handle(
+    IpcChannel.dialogOpenFile,
+    async (event, payload: unknown): Promise<OpenFileResult> => {
+      assertTrustedSender(event);
+      const options = buildOpenDialogOptions(OpenFileRequestSchema.parse(payload));
+      const win = BrowserWindow.fromWebContents(event.sender);
+      const result = win
+        ? await dialog.showOpenDialog(win, options)
+        : await dialog.showOpenDialog(options);
+      const [path] = result.filePaths;
+      return result.canceled || path === undefined ? null : { path };
+    },
+  );
   supervisor.on('status', (status) => {
     for (const win of BrowserWindow.getAllWindows()) {
       win.webContents.send(IpcChannel.engineStatusChanged, status);

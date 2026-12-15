@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # engine/rw_engine/config.py -> repo root is two levels above the package directory
 REPO_ROOT = Path(__file__).resolve().parents[2]
+_HEX_KEY = re.compile(r"[0-9a-f]{64}")
 
 
 def _default_data_dir() -> Path:
@@ -32,6 +34,39 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # Requests carry JSON only (media is referenced by path), so 1 MiB is generous.
     max_body_bytes: int = Field(default=1024 * 1024, gt=0)
+    # 256-bit keys as 64 lowercase hex chars. Normally unset: the keys then live in the OS keyring
+    # (crypto/keys.py). Setting them bypasses the keyring; tests and CI use this.
+    db_key: SecretStr | None = None
+    field_key: SecretStr | None = None
+
+    # Argon2id cost: RFC 9106 §4, second recommended option ("low-memory"): t=3, m=64 MiB, p=4.
+    # About 50-100 ms per hash on a laptop CPU. Changing these rehashes passwords at next login.
+    argon2_time_cost: int = Field(default=3, ge=1, le=10)
+    argon2_memory_kib: int = Field(default=64 * 1024, ge=8 * 1024, le=1024 * 1024)
+    argon2_parallelism: int = Field(default=4, ge=1, le=16)
+    # Password policy (TODO.md E3.1). The maximum is ours: it caps hashing work per request.
+    password_min_length: int = Field(default=12, ge=8)
+    password_max_length: int = Field(default=256, ge=64, le=4096)
+    # Sessions (TODO.md E3.3): 15 min sliding idle timeout, 12 h absolute lifetime. last_seen_at is
+    # written at most every `session_touch_interval_s` so that reads don't all become writes.
+    session_idle_timeout_s: int = Field(default=15 * 60, ge=60)
+    session_absolute_timeout_s: int = Field(default=12 * 3600, ge=600)
+    session_touch_interval_s: int = Field(default=30, ge=1)
+    # Lockout (TODO.md E3.3): from the 5th consecutive failure, 1 min, doubling, capped at 30 min.
+    lockout_threshold: int = Field(default=5, ge=1)
+    lockout_base_s: int = Field(default=60, ge=1)
+    lockout_max_s: int = Field(default=30 * 60, ge=1)
+
+    @field_validator("db_key", "field_key")
+    @classmethod
+    def _hex_key(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and _HEX_KEY.fullmatch(value.get_secret_value()) is None:
+            raise ValueError("must be 64 lowercase hex characters (256 bits)")
+        return value
+
+    @property
+    def db_path(self) -> Path:
+        return self.data_dir / "rw.db"
 
     @property
     def host(self) -> str:

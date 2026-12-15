@@ -50,7 +50,7 @@ E0 (foundation) and E10 (integration + demo) are what make 1–9 demonstrable.
 | D13 | **No media vault in M1.** The engine reads the source file in place (read-only) and writes output only to the path the user picks. Intermediates stay in memory or in temp files deleted in `finally`. An encrypted vault is backlog (B1). | assumed (deadline) — confirm |
 | D14 | **No review/approval gate in M1.** A job runs analysis + render in one go. Export is restricted to EDITOR/ADMIN. The review editor is backlog (B2). | assumed (deadline) — confirm |
 | D15 | Input parameters: see E5.2 (720p–4K, ≤30 min, 15–60 fps, ≤10 GB, …). Values not stated in the requirements are marked *assumed*. | PLAN §5.1 + assumed — confirm |
-| D16 | RBAC matrix: see E3.4. | assumed — confirm |
+| D16 | RBAC matrix: see E3.4, plus `account.self` (all roles; own account and self-service routes, agreed in E3.4). Kept in `docs/SECURITY.md`. | assumed — confirm; `account.self` agreed |
 | D17 | **Plain UI in M1: function over form.** Browser-default look plus one small global stylesheet (layout, spacing, readable font): no design system, theming, icons, animations, dark mode or visual polish. The cheap accessibility semantics React Aria provides stay (labels, keyboard operation, `role="alert"`, `aria-live`, `lang="pl"`). Per-screen axe checks are replaced by **one axe sweep over all screens in E10.1**. Styling and the full WCAG pass are backlog (B18). | user |
 
 ## Open questions (ask the instructor/user; don't block on them — use the assumed default)
@@ -127,14 +127,16 @@ Pytest fixtures (session-scoped, cached in `engine/tests/.media-cache/`, gitigno
 
 ### E1 — UI skeleton (milestone item 1)
 
-#### [ ] E1.1 i18n + minimal component wrappers · P0 · deps: E0.3
+#### [x] E1.1 i18n + minimal component wrappers · P0 · deps: E0.3
 `react-i18next` with `pl` only, namespaced JSON in `i18n/pl/`, `<html lang="pl">`, `pl-PL` date and number formats. A test fails on any missing key, on keys used in code but absent from JSON, and on wrong Polish plural forms (1 plik / 2 pliki / 5 plików). Components (D17): use React Aria Components **directly** in features; add a thin, unstyled wrapper in `components/` only when it carries logic or is repeated: **FormField** (label + input + error text tied via `aria-describedby`), **FileField** (shows the chosen path; opens the native dialog through preload), **Notice** (`role="alert"` / `role="status"` region). Add others only when a feature task needs them. One global `styles.css` (≤ ~80 lines: layout, spacing, readable font, `:focus-visible` left at browser default).
-- [ ] Vitest tests for the wrappers that have logic (FormField error wiring, FileField).
-- [ ] The i18n completeness test exists and passes.
+- [x] Vitest tests for the wrappers that have logic (FormField error wiring, FileField). *(plus `e2e/dialog.spec.ts`: the real preload → main bridge with a stubbed native dialog; main picks the extensions, extra request fields are rejected)*
+- [x] The i18n completeness test exists and passes. *(`i18n/i18n.test.ts`; checked that it fails on a removed key and on a wrong `_few` form. A missing key at render time fails any test via `test-setup.ts`.)*
+- Note: the native dialog is IPC `dialog:open-file {kind, title, filterName}`. The renderer names only a kind (`media`/`image`), and the extensions live in `src/main/dialogs.ts`. Save dialogs come with the tasks that need them (E4.4, E6.4).
 
-#### [ ] E1.2 App shell + routing + API client · P0 · deps: E1.1, E0.4
+#### [x] E1.2 App shell + routing + API client · P0 · deps: E1.1, E0.4
 Layout with a skip link, landmarks (`header`/`nav`/`main`), and navigation: **Import / Zadania**, **Reporterzy**, **Użytkownicy** (ADMIN only), **Moje konto**, **Wyloguj**. Router with an auth guard (unauthenticated → login; role-gated routes → "Brak uprawnień" screen). Typed API client: base URL and token from preload, session token header, maps error codes to i18n, and handles 401 globally by sending the user to the login screen. Placeholder pages for every route.
-- [ ] Playwright: logged-out start lands on the login placeholder; nav items are real links/buttons (reachable by Tab).
+- [x] Playwright: logged-out start lands on the login placeholder; nav items are real links/buttons (reachable by Tab). *(Playwright: logged-out start → `#/login`, no nav, the skip link is first in Tab order and moves focus to `main`. Nav-by-Tab is checked in Vitest with a seeded session (`app/routes.test.tsx`), because the nav needs a login and none exists before E3.3; agreed with the human. The Playwright nav check moves to E3.6.)*
+- Note: react-router 8 (hash router; the renderer runs from file://), TanStack Query, Zustand. The session is **memory only** (a reload logs the user out). The user's session token goes in the **`X-RW-Session`** header, because `Authorization` carries the launch token; the engine CORS allows it. The API client clears the session on any 401.
 
 #### [ ] E1.3 Generated API types · P1 · deps: E1.2, E3.3
 `pnpm gen:api` dumps the engine OpenAPI → `openapi-typescript` → `lib/api/schema.d.ts`. The API client uses these types. A CI check fails if the generated file is stale.
@@ -142,33 +144,60 @@ Layout with a skip link, landmarks (`header`/`nav`/`main`), and navigation: **Im
 
 ### E2 — Database (milestone item 3)
 
-#### [ ] E2.1 SQLCipher engine + key management · P0 · deps: E0.2
+#### [x] E2.1 SQLCipher engine + key management · P0 · deps: E0.2
 `storage/db.py`: SQLAlchemy 2 engine on `sqlcipher3` with `PRAGMA key` (raw 256-bit hex key), `cipher_compatibility = 4`, `foreign_keys=ON`, WAL. Key management (`crypto/keys.py`): on first start, generate a random key and store it in `keyring` (service `RWAnonimizator`); after that, load it. Tests inject the key via settings and use an in-memory keyring backend. Field-level AES-256-GCM helper (`crypto/field.py`) whose key is derived through HKDF from a second keyring secret.
-- [ ] Test: the DB file does **not** start with `SQLite format 3` and contains no inserted plaintext marker string.
-- [ ] Test: opening with a wrong key fails with a clear error code (`DB_KEY_INVALID`).
-- [ ] Test: field encryption round-trips, and a tampered ciphertext → exception.
+- [x] Test: the DB file does **not** start with `SQLite format 3` and contains no inserted plaintext marker string. *(checked in the main, WAL and SHM files)*
+- [x] Test: opening with a wrong key fails with a clear error code (`DB_KEY_INVALID`). *(also for an unencrypted SQLite file)*
+- [x] Test: field encryption round-trips, and a tampered ciphertext → exception. *(Hypothesis: any single bit flip; wrong AAD or key)*
+- Note: keyring service `RWAnonimizator`, entries `db-key` and `field-key` (64 hex chars each); `RW_DB_KEY`/`RW_FIELD_KEY` bypass the keyring. If the DB file exists but `db-key` is gone, the engine refuses with `DB_KEY_MISSING` instead of creating a new key. Losing the Credential Manager entries means losing the data, so a backup needs both the data folder and the keys; document this for admins with the installer (B13). Field blobs are `0x01 ‖ nonce(12) ‖ ct ‖ tag`, and callers must pass AAD = `"<table>.<column>:<row id>"`.
 
-#### [ ] E2.2 Schema v1 + Alembic · P0 · deps: E2.1
+#### [x] E2.2 Schema v1 + Alembic · P0 · deps: E2.1
 Alembic set up against SQLCipher. Migration `0001` creates: `users` (id, login unique case-insensitive, display_name, password_hash, role, is_active, must_change_password, totp_secret_enc, totp_enabled, totp_last_step, failed_attempts, locked_until, created_at, updated_at), `recovery_codes` (user_id, code_hash, used_at), `sessions` (token_hash, user_id, stage [`PASSWORD_OK`/`FULL`], created_at, last_seen_at, expires_at), `reporters` (id, display_name, created_by, created_at), `reporter_embeddings` (reporter_id, vector_enc, model_id, quality, created_at), `jobs` (id, created_by, source_path, status, settings_json, error_code, progress, stats_json, timestamps). The engine runs `alembic upgrade head` on startup.
-- [ ] Empty DB → `upgrade head` → `downgrade base` → `upgrade head` works (test).
-- [ ] `docs/DB_SCHEMA.md` has a table list and an ER sketch (mermaid).
+- [x] Empty DB → `upgrade head` → `downgrade base` → `upgrade head` works (test). *(plus a drift test: models == migrations; every migration has a real downgrade and imports no `rw_engine` code)*
+- [x] `docs/DB_SCHEMA.md` has a table list and an ER sketch (mermaid).
+- Notes:
+  - Times are BIGINT Unix ms UTC.
+  - DDL is now transactional. The SQLCipher driver used to autocommit DDL, so a failing migration could leave a half-built schema; fixed in `storage/db.py`.
+  - The engine exits with code 3 and logs only the error code when the DB key is wrong or missing, or the keyring is unavailable.
+  - Every test that spawns a real engine (CLI, supervisor, Playwright) uses a temp data dir, injected keys, and keyring's `fail` backend.
+  - **Login format (assumed, confirm):** lowercase ASCII `a-z0-9._-`, 3–64 characters, enforced by a DB CHECK. SQLite's NOCASE only folds ASCII, so this keeps uniqueness truly case-insensitive. E3.5 must lowercase input.
 
 ### E3 — Login & users with roles (milestone item 4)
 
-#### [ ] E3.1 Password service · P0 · deps: E2.2
+#### [x] E3.1 Password service · P0 · deps: E2.2
 Argon2id (`argon2-cffi`, sane params, rehash-on-verify when params change). Policy: ≥12 characters, not equal to the login, not in a small common-password list (bundled, ~1k entries).
-- [ ] Unit tests: hash/verify, rejection reasons as error codes, rehash path.
+- [x] Unit tests: hash/verify, rejection reasons as error codes, rehash path. *(checked that removing the rehash check, the casefold, or NFKC makes tests fail)*
+- Notes:
+  - `auth/passwords.py` (`PasswordHasher.verify` → `VerifyResult(ok, new_hash)`; E3.3 must store `new_hash`) and `auth/password_policy.py` (`check()` returns **all** violations).
+  - Passwords are NFKC-normalized before checking and hashing.
+  - Argon2id t=3 / 64 MiB / p=4 (RFC 9106 low-memory), set via `RW_ARGON2_*`.
+  - **Maximum 256 characters** (`PASSWORD_TOO_LONG`) is our addition, to cap the work per request.
+  - Blocklist: 1117 entries (SecLists top 1000, MIT, plus 118 own Polish entries). Only 30 entries are ≥ 12 characters, so the length rule does most of the work and the list catches long, predictable ones like `qwertyuiop12`.
+  - Constant-time handling of unknown logins (a dummy verify) is left to E3.3.
 
-#### [ ] E3.2 First-run admin bootstrap · P0 · deps: E3.1
+#### [x] E3.2 First-run admin bootstrap · P0 · deps: E3.1
 `GET /setup/status` → `{needs_admin: bool}`. `POST /setup/admin` creates the first ADMIN **only when there are zero users** (otherwise 409), then continues to TOTP enrollment (E4.2).
-- [ ] Test: a second call → 409. Concurrent double-call → exactly one admin (test with threads or a DB constraint).
+- [x] Test: a second call → 409. Concurrent double-call → exactly one admin (test with threads or a DB constraint). *(8 threads at service level and 6 over HTTP, behind a barrier: exactly one 201. The check and insert run in a `BEGIN IMMEDIATE` transaction; with DEFERRED the race test fails with "database is locked", i.e. a 500.)*
+- Notes:
+  - **Handover to TOTP:** `POST /setup/admin` only creates the admin (201 `{id, login, display_name, role}`, `must_change_password=false`, `totp_enabled=false`). The wizard (E3.6) then calls the normal `POST /auth/login`, which must answer `next: "TOTP_SETUP"` (E3.3/E4.2). There is no special session path.
+  - `/setup/status` and `/setup/admin` must be in E3.4's `PUBLIC_ROUTES`. They need the launch token but no user session.
+  - **Shared field-error format:** 422 `VALIDATION_FAILED` with `params.errors = [{field, code, params}]`, listing every broken rule. E3.5/E3.6 reuse it, and `auth/accounts.py` holds the login and display-name rules.
+  - `storage/db.py` supports `execution_options(rw_begin="IMMEDIATE")` for atomic check-then-write.
 
-#### [ ] E3.3 Login, sessions, lockout · P0 · deps: E3.1, E4.1
-`POST /auth/login {login, password}` → a session at stage `PASSWORD_OK`, plus `next: "TOTP_SETUP" | "TOTP_VERIFY" | "CHANGE_PASSWORD"`. A session only becomes `FULL` after TOTP succeeds (E4.3). Generic error `AUTH_INVALID_CREDENTIALS` (no user enumeration; constant-ish time even for unknown logins). Lockout after 5 failures: 1 min, then doubling, max 30 min, reset on success. Idle timeout 15 min (sliding), absolute 12 h. `POST /auth/logout`, `GET /auth/me`. Session tokens are stored only as SHA-256 hashes.
-- [ ] Tests: wrong password, unknown user (same code), lockout and unlock timing (frozen clock), idle expiry, logout invalidates the session.
-- [ ] A `PASSWORD_OK` session gets 403 on every endpoint except the TOTP/password-change endpoints (test).
+#### [x] E3.3 Login, sessions, lockout · P0 · deps: E3.1, E4.1
+`POST /auth/login {login, password}` → a session at stage `PASSWORD_OK`, plus `next: "TOTP_SETUP" | "TOTP_VERIFY" | "CHANGE_PASSWORD"`. A session only becomes `FULL` after TOTP succeeds (E4.3). Generic error `AUTH_INVALID_CREDENTIALS` (no user enumeration; constant-ish time even for unknown logins). Lockout after 5 failures: 1 min, then doubling, max 30 min, reset on success. Idle timeout 15 min (sliding), absolute 12 h. `POST /auth/logout`, `GET /auth/me`. Session tokens are stored only as SHA-256 hashes. The client sends the session token in the **`X-RW-Session`** header (set up in E1.2; `Authorization` stays the launch token). The UI wires `POST /auth/logout` into "Wyloguj" (`app/Layout.tsx`).
+- [x] Tests: wrong password, unknown user (same code), lockout and unlock timing (frozen clock), idle expiry, logout invalidates the session. *(also: the absolute 12 h limit, doubling up to the 30 min cap, a dummy verify for unknown logins, inactive users, rehash on login, nothing secret in logs, 10 parallel failures counted exactly)*
+- [x] A `PASSWORD_OK` session gets 403 on every endpoint except the TOTP/password-change endpoints (test). *(every route with the `X-RW-Session` header in the OpenAPI schema is called with a PASSWORD_OK session; checked that it fails if `FullSession` accepts PASSWORD_OK)*
+- Notes for later tasks:
+  - **Protected routes** use `FullSession` (`api/session_deps.py`); E3.4's `require()` should build on it.
+  - **Public routes** for E3.4's `PUBLIC_ROUTES`: `/health`, `/setup/status`, `/setup/admin`, `/auth/login`.
+  - **E4.2, E4.3 and E3.5** (`POST /auth/password`) use `AnySession` and add their route to `PARTIAL_SESSION_ROUTES`. TOTP failures call `auth.lockout.register_failure`, and a successful TOTP upgrades the session row to `FULL`.
+  - **Logout** is allowed with a PASSWORD_OK session too, so a user can cancel halfway.
+  - **Time** comes from `app.state.clock` (`create_app(settings, clock=...)`); tests use `tests/frozen_clock.py`.
+  - **Trade-off:** `AUTH_LOCKED` (423, `retry_after_s`) reveals that the account exists, because E3.6 must show the remaining time. Unknown and wrong-password logins are otherwise indistinguishable in both code and timing.
+  - **FastAPI 0.168** keeps included routers as lazy internal objects, so route checks must read the OpenAPI schema rather than `app.routes`. This matters for E3.4's introspection test.
 
-#### [ ] E3.4 RBAC · P0 · deps: E3.3
+#### [x] E3.4 RBAC · P0 · deps: E3.3
 `Permission` enum and a single matrix (code + `docs/SECURITY.md`). FastAPI dependency `require(Permission.X)`.
 
 | Permission | ADMIN | EDITOR | OPERATOR |
@@ -181,8 +210,12 @@ Argon2id (`argon2-cffi`, sane params, rehash-on-verify when params change). Poli
 | `jobs.view_own` | ✓ | ✓ | ✓ |
 | `jobs.export` | ✓ | ✓ | |
 
-- [ ] Route-introspection test: every route has `require(...)` or is in an explicit `PUBLIC_ROUTES` list.
-- [ ] Parametrized test: each role × each protected endpoint → the expected 2xx or 403.
+- [x] Route-introspection test: every route has `require(...)` or is in an explicit `PUBLIC_ROUTES` list. *(exactly one `require` per protected route. The routes walked are cross-checked against OpenAPI, so an unregistered router fails. The routes allowing PASSWORD_OK equal `PARTIAL_SESSION_ROUTES`.)*
+- [x] Parametrized test: each role × each protected endpoint → the expected 2xx or 403. *(real routes, plus a probe route per permission: all 8 × 3 pairs. Also checks the order 401 → 403 second factor → 403 forbidden, and that a role change takes effect on the next request.)*
+- Notes:
+  - **`account.self`** (all roles) was added to the matrix for self-service routes (agreed). The matrix lives in `auth/rbac.py` and `docs/SECURITY.md`, and a test keeps the two identical.
+  - **New routes** use `context: Annotated[AuthContext, Depends(require(Permission.X))]` (or `allow_partial=True` for E4.2/E4.3/E3.5, then add the route to `PARTIAL_SESSION_ROUTES`). Register new routers in `api/app.py: ROUTERS`.
+  - **Pitfall:** with `from __future__ import annotations`, FastAPI can't resolve a `Depends(...)` that refers to a local or closure variable inside `Annotated[...]`. It then quietly treats the parameter as a query parameter. Pass such dependencies as default values. The introspection test catches it, because the route then has no `require` marker.
 
 #### [ ] E3.5 User management API · P0 · deps: E3.4
 ADMIN only: `GET /admin/users`, `POST /admin/users {login, display_name, role, temp_password}` (forces a password change + TOTP setup at first login), `PATCH /admin/users/{id}` (role, display_name, is_active), `POST /admin/users/{id}/reset` (new temp password, TOTP reset). Guard: the last active ADMIN can't be deactivated or demoted. Users change their own password via `POST /auth/password`.
@@ -192,17 +225,32 @@ ADMIN only: `GET /admin/users`, `POST /admin/users {login, display_name, role, t
 #### [ ] E3.6 UI: first-run wizard, login, users, my account · P0 · deps: E1.2, E3.5, E4.2
 Screens: first-run "Utwórz konto administratora", login, forced password change, users list (Table) with a create dialog, edit role, deactivate, reset, and "Moje konto" (change password). Polish validation messages tied to their fields (`aria-describedby`), and the lockout message shows the remaining time.
 - [ ] Playwright: first run → admin created → TOTP (E4.4) → create an OPERATOR → log out → OPERATOR logs in and **does not** see "Użytkownicy".
+- [ ] Playwright: once logged in, the nav items (Import / Zadania, Reporterzy, Użytkownicy for ADMIN, Moje konto, Wyloguj) are reached in order with Tab. *(moved here from E1.2)*
 
 ### E4 — 2FA TOTP (milestone item 5)
 
-#### [ ] E4.1 TOTP service · P0 · deps: E2.1
+#### [x] E4.1 TOTP service · P0 · deps: E2.1
 `pyotp`: 160-bit random secret (base32), SHA-1, **6 digits**, 30 s step, accepted window ±1 step, **replay protection** (rejects a step ≤ `totp_last_step`). Provisioning URI `otpauth://totp/RW%20Anonimizator:<login>?secret=…&issuer=RW%20Anonimizator&digits=6&period=30`. The secret is stored only field-encrypted (E2.1).
-- [ ] Tests: RFC 6238 SHA-1 vectors (truncated to 6 digits), window edges, replay rejected, wrong code rejected.
+- [x] Tests: RFC 6238 SHA-1 vectors (truncated to 6 digits), window edges, replay rejected, wrong code rejected. *(plus the exact URI string, also parsed back with pyotp; per-user sealing; Hypothesis. Checked that removing the replay filter, or setting the window to 0 or 2, makes tests fail.)*
+- Notes:
+  - `auth/totp.py` is pure: the caller passes `now_s`.
+  - `verify()` returns the **matched step**. E4.2/E4.3 must store it as `users.totp_last_step` in the same transaction; that store is the replay protection.
+  - Store the secret only through `seal_secret`/`open_secret` (AAD `users.totp_secret:<id>`).
+  - The API error codes (`TOTP_INVALID`, …) come with E4.2/E4.3.
 
-#### [ ] E4.2 Enrollment API · P0 · deps: E4.1, E3.3
+#### [x] E4.2 Enrollment API · P0 · deps: E4.1, E3.3
 `POST /auth/totp/setup` (session `PASSWORD_OK`, TOTP not yet enabled) → `{qr_svg, manual_key, uri}`. The QR is rendered **locally** with `segno` as an SVG string; no external service. `POST /auth/totp/confirm {code}` → enables TOTP, returns **10 one-time recovery codes** (shown once, stored as hashes), and upgrades the session to `FULL`. Re-running setup before confirmation rotates the secret.
-- [ ] Test: decoding the generated QR (e.g. `zxing-cpp` or `pyzbar` in tests only) yields the exact URI.
-- [ ] Test: confirming with a valid code enables TOTP. An invalid code doesn't, and keeps the pending secret.
+- [x] Test: decoding the generated QR (e.g. `zxing-cpp` or `pyzbar` in tests only) yields the exact URI. *(the SVG string the API returns is rasterized by `tests/qr_raster.py` and decoded with zxing-cpp, a dev-only dependency; checked that it fails when the QR encodes different text)*
+- [x] Test: confirming with a valid code enables TOTP. An invalid code doesn't, and keeps the pending secret. *(also: rotation on a repeated setup, the session upgraded to FULL with the same token, only hashes of the 10 recovery codes stored, setup and confirm refused after enabling, password change first, nothing secret in logs)*
+- Notes for E4.3:
+  - Recovery codes: look up `recovery_codes.hash_code(typed)` for this user where `used_at` is NULL, then set `used_at`.
+  - TOTP failures at login call `lockout.register_failure`.
+  - Use `totp.verify(..., last_step=user.totp_last_step)`, store the returned step, and upgrade the session like `enrollment.confirm` does.
+- Notes for E4.4:
+  - `qr_svg` is an inline SVG with a viewBox and no size; add `role="img"` and a Polish `aria-label`.
+  - Group `manual_key` (32 characters) into 4-character blocks in the UI.
+  - Recovery codes are returned once by `/auth/totp/confirm`.
+- Change: recovery codes are hashed with SHA-256, not Argon2 (60 random bits; see SECURITY.md). DB_SCHEMA.md was corrected.
 
 #### [ ] E4.3 Verify at login · P0 · deps: E4.2
 `POST /auth/totp/verify {code}` or `{recovery_code}` upgrades the session to `FULL`. A used recovery code is burned. TOTP failures count toward the lockout (E3.3). TOTP is mandatory for every role; there's no way to skip it.
@@ -377,3 +425,5 @@ Update `docs/DEVIATIONS.md` (what's done, what was simplified and why: D13, D14,
 - **B16** Settings presets ("Reportaż uliczny", "Wywiad"), saved by ADMIN (PLAN §5.4).
 - **B17** Replace non-commercial weights (SCRFD/ArcFace) with permissively licensed ones if the project ever goes beyond the course.
 - **B18** UI styling and design pass (layout, visual hierarchy, icons, the timeline editor's look), plus a full WCAG 2.1 AA audit with NVDA (PLAN §5.10). Deferred by D17.
+- **B19** Engine startup failures (`DB_KEY_INVALID`, `DB_KEY_MISSING`, `KEYSTORE_UNAVAILABLE`) currently show as the generic "Nie udało się uruchomić silnika". Pass the code from the engine (e.g. a JSON error line on stdout) through the supervisor to the UI, with recovery advice.
+- **B20** Default data dir `%LOCALAPPDATA%\RWAnonimizator` is also used by the io-projekt2 reference app on this machine (its `rw.db` + `vault/`). Running both would make this app refuse to start with `DB_KEY_MISSING` (fail closed, nothing is overwritten). Decide whether to rename the folder (e.g. `RWAnonimizator2`) or document it.

@@ -1,6 +1,7 @@
-import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 
 import type { EngineStatus } from '../shared/ipc';
 import {
@@ -10,6 +11,7 @@ import {
   newSessionToken,
   parseReadyLine,
 } from './engine';
+import { isolatedEngineEnv } from './__fixtures__/isolated-engine-env';
 
 const FAKE = resolve(import.meta.dirname, '__fixtures__/fake-engine.mjs');
 const ENGINE_DIR = resolve(import.meta.dirname, '../../../../engine');
@@ -144,11 +146,14 @@ describe('EngineSupervisor (fake engine)', () => {
 
 describe('EngineSupervisor (real Python engine via uv)', () => {
   it('starts, recovers after the interpreter is killed, and leaves no orphans', async () => {
+    const isolated = isolatedEngineEnv();
+    onTestFinished(isolated.cleanup);
     const sup = new EngineSupervisor({
       engine: {
         command: 'uv',
         args: ['run', '--project', ENGINE_DIR, 'rw-engine', '--port', '0', '--exit-on-stdin-eof'],
         cwd: ENGINE_DIR,
+        env: isolated.env,
       },
       allowedOrigins: ['http://localhost:5173'],
     });
@@ -156,6 +161,8 @@ describe('EngineSupervisor (real Python engine via uv)', () => {
     sup.start();
     const first = await waitFor(sup, (s) => s.state === 'ready', 60_000);
     if (first.state !== 'ready') throw new Error('unreachable');
+    // The engine opened and migrated its encrypted DB in the throwaway data dir.
+    expect(existsSync(join(isolated.dataDir, 'rw.db'))).toBe(true);
 
     process.kill(first.pid); // kill the Python interpreter itself, as in Task Manager
     const second = await waitFor(sup, (s) => s.state === 'ready' && s.pid !== first.pid, 60_000);
