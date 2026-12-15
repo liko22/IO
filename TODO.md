@@ -175,9 +175,14 @@ Argon2id (`argon2-cffi`, sane params, rehash-on-verify when params change). Poli
   - Blocklist: 1117 entries (SecLists top 1000, MIT, plus 118 own Polish entries). Only 30 entries are ≥ 12 characters, so the length rule does most of the work and the list catches long, predictable ones like `qwertyuiop12`.
   - Constant-time handling of unknown logins (a dummy verify) is left to E3.3.
 
-#### [ ] E3.2 First-run admin bootstrap · P0 · deps: E3.1
+#### [x] E3.2 First-run admin bootstrap · P0 · deps: E3.1
 `GET /setup/status` → `{needs_admin: bool}`. `POST /setup/admin` creates the first ADMIN **only when there are zero users** (otherwise 409), then continues to TOTP enrollment (E4.2).
-- [ ] Test: a second call → 409. Concurrent double-call → exactly one admin (test with threads or a DB constraint).
+- [x] Test: a second call → 409. Concurrent double-call → exactly one admin (test with threads or a DB constraint). *(8 threads at service level and 6 over HTTP, behind a barrier: exactly one 201. The check and insert run in a `BEGIN IMMEDIATE` transaction; with DEFERRED the race test fails with "database is locked", i.e. a 500.)*
+- Notes:
+  - **Handover to TOTP:** `POST /setup/admin` only creates the admin (201 `{id, login, display_name, role}`, `must_change_password=false`, `totp_enabled=false`). The wizard (E3.6) then calls the normal `POST /auth/login`, which must answer `next: "TOTP_SETUP"` (E3.3/E4.2). There is no special session path.
+  - `/setup/status` and `/setup/admin` must be in E3.4's `PUBLIC_ROUTES`. They need the launch token but no user session.
+  - **Shared field-error format:** 422 `VALIDATION_FAILED` with `params.errors = [{field, code, params}]`, listing every broken rule. E3.5/E3.6 reuse it, and `auth/accounts.py` holds the login and display-name rules.
+  - `storage/db.py` supports `execution_options(rw_begin="IMMEDIATE")` for atomic check-then-write.
 
 #### [ ] E3.3 Login, sessions, lockout · P0 · deps: E3.1, E4.1
 `POST /auth/login {login, password}` → a session at stage `PASSWORD_OK`, plus `next: "TOTP_SETUP" | "TOTP_VERIFY" | "CHANGE_PASSWORD"`. A session only becomes `FULL` after TOTP succeeds (E4.3). Generic error `AUTH_INVALID_CREDENTIALS` (no user enumeration; constant-ish time even for unknown logins). Lockout after 5 failures: 1 min, then doubling, max 30 min, reset on success. Idle timeout 15 min (sliding), absolute 12 h. `POST /auth/logout`, `GET /auth/me`. Session tokens are stored only as SHA-256 hashes. The client sends the session token in the **`X-RW-Session`** header (set up in E1.2; `Authorization` stays the launch token). The UI wires `POST /auth/logout` into "Wyloguj" (`app/Layout.tsx`).

@@ -70,9 +70,19 @@ def create_db_engine(path: Path, key: bytes) -> Engine:
     return engine
 
 
+# Execution option selecting the transaction mode, e.g. `conn.execution_options(rw_begin="IMMEDIATE")`.
+BEGIN_OPTION = "rw_begin"
+_BEGIN_MODES = frozenset({"DEFERRED", "IMMEDIATE"})
+
+
 def _begin(conn: Connection) -> None:
     # SQLAlchemy's documented recipe for SQLite drivers: an explicit BEGIN makes DDL transactional.
-    conn.exec_driver_sql("BEGIN")
+    # IMMEDIATE takes the write lock up front, for check-then-write operations that must be atomic
+    # (in WAL mode a DEFERRED reader that later writes fails with SQLITE_BUSY_SNAPSHOT instead).
+    mode = conn.get_execution_options().get(BEGIN_OPTION, "DEFERRED")
+    if mode not in _BEGIN_MODES:
+        raise ValueError(f"unsupported transaction mode: {mode!r}")
+    conn.exec_driver_sql(f"BEGIN {mode}")
 
 
 def open_database(settings: Settings) -> Engine:

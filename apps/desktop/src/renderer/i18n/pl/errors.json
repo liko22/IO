@@ -16,5 +16,9 @@
   "PASSWORD_TOO_LONG": "Hasło może mieć najwyżej {{max_length}} znaków.",
   "PASSWORD_EQUALS_LOGIN": "Hasło nie może być takie samo jak login.",
   "PASSWORD_TOO_COMMON": "To hasło jest zbyt popularne i łatwe do odgadnięcia. Wybierz inne.",
-  "PASSWORD_HASH_INVALID": "Zapisane hasło tego konta jest uszkodzone. Poproś administratora o zresetowanie hasła."
+  "PASSWORD_HASH_INVALID": "Zapisane hasło tego konta jest uszkodzone. Poproś administratora o zresetowanie hasła.",
+  "VALIDATION_FAILED": "Formularz zawiera błędy. Popraw zaznaczone pola.",
+  "LOGIN_INVALID": "Login musi mieć od {{min_length}} do {{max_length}} znaków i może zawierać tylko małe litery bez polskich znaków (a–z), cyfry oraz znaki . _ -",
+  "DISPLAY_NAME_INVALID": "Podaj imię i nazwisko (najwyżej {{max_length}} znaków).",
+  "SETUP_ALREADY_DONE": "Konto administratora już istnieje. Zaloguj się."
 }

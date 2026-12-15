@@ -14,7 +14,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.cors import CORSMiddleware
 
 from rw_engine import __version__
+from rw_engine.api import setup
 from rw_engine.api.middleware import BodySizeLimitMiddleware, TokenAuthMiddleware
+from rw_engine.auth.passwords import PasswordHasher
 from rw_engine.config import Settings
 from rw_engine.errors import ApiError, ErrorCode, error_body
 from rw_engine.storage import migrate
@@ -56,6 +58,8 @@ def create_app(settings: Settings) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.db = db
+    app.state.settings = settings
+    app.state.password_hasher = PasswordHasher.from_settings(settings)
 
     @app.exception_handler(ApiError)
     async def _api_error(_: Request, exc: ApiError) -> JSONResponse:
@@ -80,6 +84,8 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/health", response_model=HealthResponse)
     async def health() -> HealthResponse:
         return HealthResponse(status="ok", version=__version__)
+
+    app.include_router(setup.router)
 
     # Last added = outermost. CORS must be outermost so preflight requests (which carry no
     # Authorization header) are answered before the token check.

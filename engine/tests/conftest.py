@@ -40,6 +40,10 @@ def settings(tmp_path: Path, token: str) -> Settings:
         max_body_bytes=1024,
         db_key=secrets.token_bytes(32).hex(),  # type: ignore[arg-type]
         field_key=secrets.token_bytes(32).hex(),  # type: ignore[arg-type]
+        # Cheap Argon2 keeps the suite fast; the production profile is tested in test_passwords.
+        argon2_time_cost=1,
+        argon2_memory_kib=8 * 1024,
+        argon2_parallelism=1,
     )
 
 

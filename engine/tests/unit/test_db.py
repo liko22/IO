@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import secrets
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -9,7 +11,7 @@ from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
 
 from rw_engine.errors import ErrorCode
-from rw_engine.storage.db import StorageError, create_db_engine
+from rw_engine.storage.db import BEGIN_OPTION, StorageError, create_db_engine
 
 MARKER = "PLAINTEXT-MARKER-Zażółć-44051401359"
 
@@ -104,4 +106,38 @@ def test_ddl_is_transactional(db_path: Path, key: bytes) -> None:
     with engine.connect() as conn:
         names = conn.execute(text("SELECT name FROM sqlite_master WHERE type = 'table'")).scalars()
         assert "half_done" not in list(names)
+    engine.dispose()
+
+
+def test_immediate_transaction_takes_the_write_lock_up_front(db_path: Path, key: bytes) -> None:
+    engine = create_db_engine(db_path, key)
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE counter (n INTEGER)"))
+    order: list[str] = []
+    started = threading.Event()
+
+    def second_writer() -> None:
+        started.wait()
+        with engine.connect().execution_options(**{BEGIN_OPTION: "IMMEDIATE"}) as conn, conn.begin():
+            order.append("second-begun")  # only after the first transaction released the lock
+
+    with engine.connect().execution_options(**{BEGIN_OPTION: "IMMEDIATE"}) as conn, conn.begin():
+        thread = threading.Thread(target=second_writer)
+        thread.start()
+        started.set()
+        time.sleep(0.3)  # give the second writer time to (not) get in
+        order.append("first-done")
+    thread.join(timeout=10)
+    assert order == ["first-done", "second-begun"]
+    engine.dispose()
+
+
+def test_unknown_transaction_mode_is_refused(db_path: Path, key: bytes) -> None:
+    engine = create_db_engine(db_path, key)
+    with (
+        pytest.raises(ValueError, match="unsupported transaction mode"),
+        engine.connect().execution_options(**{BEGIN_OPTION: "EXCLUSIVE; DROP"}) as conn,
+        conn.begin(),
+    ):
+        pass
     engine.dispose()
