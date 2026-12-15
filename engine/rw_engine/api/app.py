@@ -27,6 +27,9 @@ from rw_engine.storage.db import open_database
 
 log = logging.getLogger(__name__)
 
+#: Every router the app serves. Register new routers here: the RBAC test walks this list.
+ROUTERS = (setup.router, auth.router)
+
 
 class HealthResponse(BaseModel):
     status: str
@@ -91,8 +94,8 @@ def create_app(settings: Settings, *, clock: Clock = system_clock) -> FastAPI:
     async def health() -> HealthResponse:
         return HealthResponse(status="ok", version=__version__)
 
-    app.include_router(setup.router)
-    app.include_router(auth.router)
+    for router in ROUTERS:
+        app.include_router(router)
 
     # Last added = outermost. CORS must be outermost so preflight requests (which carry no
     # Authorization header) are answered before the token check.

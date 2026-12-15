@@ -9,15 +9,20 @@ from pydantic import BaseModel, Field, SecretStr
 from sqlalchemy import Engine
 
 from rw_engine.api.deps import db_engine, password_hasher
+from rw_engine.api.permissions import require
 from rw_engine.api.schemas import UserOut
-from rw_engine.api.session_deps import AnySession, FullSession
 from rw_engine.auth import login as login_service
 from rw_engine.auth import sessions
 from rw_engine.auth.passwords import PasswordHasher
+from rw_engine.auth.rbac import Permission
+from rw_engine.auth.sessions import AuthContext
 from rw_engine.clock import Clock
 from rw_engine.enums import LoginNext
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+SelfService = Annotated[AuthContext, Depends(require(Permission.ACCOUNT_SELF))]
+SelfServicePartial = Annotated[AuthContext, Depends(require(Permission.ACCOUNT_SELF, allow_partial=True))]
 
 
 class LoginRequest(BaseModel):
@@ -53,13 +58,13 @@ def login(
 
 
 @router.post("/logout", status_code=204)
-def logout(context: AnySession, engine: Annotated[Engine, Depends(db_engine)]) -> Response:
+def logout(context: SelfServicePartial, engine: Annotated[Engine, Depends(db_engine)]) -> Response:
     sessions.revoke(engine, context.token_hash)
     return Response(status_code=204)
 
 
 @router.get("/me")
-def me(context: FullSession) -> UserOut:
+def me(context: SelfService) -> UserOut:
     return UserOut(
         id=context.user_id, login=context.login, display_name=context.display_name, role=context.role
     )

@@ -25,5 +25,6 @@
   "AUTH_LOCKED": "Konto jest tymczasowo zablokowane po zbyt wielu nieudanych próbach. Spróbuj ponownie za {{retry_after_s}} s.",
   "AUTH_SESSION_REQUIRED": "Zaloguj się, aby kontynuować.",
   "AUTH_SESSION_INVALID": "Sesja wygasła. Zaloguj się ponownie.",
-  "AUTH_SECOND_FACTOR_REQUIRED": "Dokończ logowanie kodem z aplikacji uwierzytelniającej."
+  "AUTH_SECOND_FACTOR_REQUIRED": "Dokończ logowanie kodem z aplikacji uwierzytelniającej.",
+  "AUTH_FORBIDDEN": "Nie masz uprawnień do tej operacji."
 }

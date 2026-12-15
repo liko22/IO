@@ -10,7 +10,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
-from rw_engine.api.session_deps import PARTIAL_SESSION_ROUTES, SESSION_HEADER
+from rw_engine.api.permissions import PARTIAL_SESSION_ROUTES
+from rw_engine.api.session_deps import SESSION_HEADER
 from rw_engine.auth import sessions
 from rw_engine.auth.passwords import PasswordHasher
 from rw_engine.auth.sessions import SessionPolicy, hash_token

@@ -1,6 +1,6 @@
-"""Session dependencies (TODO.md E3.3). Every protected route uses `FullSession` (or, via E3.4,
-`require(...)`, which builds on it). Only the routes in PARTIAL_SESSION_ROUTES may accept a
-PASSWORD_OK session; a test calls every other session route with one and expects 403."""
+"""Session dependencies (TODO.md E3.3): building blocks for `api.permissions.require`, which every
+protected route must use. A PASSWORD_OK session (before TOTP) is only accepted where `require(...,
+allow_partial=True)`; see PARTIAL_SESSION_ROUTES in api/permissions.py."""
 
 from __future__ import annotations
 
@@ -17,10 +17,6 @@ from rw_engine.enums import SessionStage
 from rw_engine.errors import ApiError, ErrorCode
 
 SESSION_HEADER = "X-RW-Session"
-
-#: (method, path) of routes that accept a session that hasn't passed TOTP yet. E4.2 (TOTP setup),
-#: E4.3 (TOTP verify) and E3.5 (password change) add theirs; logout lets a user cancel halfway.
-PARTIAL_SESSION_ROUTES: set[tuple[str, str]] = {("POST", "/auth/logout")}
 
 
 def current_session(*stages: SessionStage) -> Callable[..., AuthContext]:

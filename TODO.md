@@ -50,7 +50,7 @@ E0 (foundation) and E10 (integration + demo) are what make 1–9 demonstrable.
 | D13 | **No media vault in M1.** The engine reads the source file in place (read-only) and writes output only to the path the user picks. Intermediates stay in memory or in temp files deleted in `finally`. An encrypted vault is backlog (B1). | assumed (deadline) — confirm |
 | D14 | **No review/approval gate in M1.** A job runs analysis + render in one go. Export is restricted to EDITOR/ADMIN. The review editor is backlog (B2). | assumed (deadline) — confirm |
 | D15 | Input parameters: see E5.2 (720p–4K, ≤30 min, 15–60 fps, ≤10 GB, …). Values not stated in the requirements are marked *assumed*. | PLAN §5.1 + assumed — confirm |
-| D16 | RBAC matrix: see E3.4. | assumed — confirm |
+| D16 | RBAC matrix: see E3.4, plus `account.self` (all roles; own account and self-service routes, agreed in E3.4). Kept in `docs/SECURITY.md`. | assumed — confirm; `account.self` agreed |
 | D17 | **Plain UI in M1: function over form.** Browser-default look plus one small global stylesheet (layout, spacing, readable font): no design system, theming, icons, animations, dark mode or visual polish. The cheap accessibility semantics React Aria provides stay (labels, keyboard operation, `role="alert"`, `aria-live`, `lang="pl"`). Per-screen axe checks are replaced by **one axe sweep over all screens in E10.1**. Styling and the full WCAG pass are backlog (B18). | user |
 
 ## Open questions (ask the instructor/user; don't block on them — use the assumed default)
@@ -197,7 +197,7 @@ Argon2id (`argon2-cffi`, sane params, rehash-on-verify when params change). Poli
   - **Trade-off:** `AUTH_LOCKED` (423, `retry_after_s`) reveals that the account exists, because E3.6 must show the remaining time. Unknown and wrong-password logins are otherwise indistinguishable in both code and timing.
   - **FastAPI 0.168** keeps included routers as lazy internal objects, so route checks must read the OpenAPI schema rather than `app.routes`. This matters for E3.4's introspection test.
 
-#### [ ] E3.4 RBAC · P0 · deps: E3.3
+#### [x] E3.4 RBAC · P0 · deps: E3.3
 `Permission` enum and a single matrix (code + `docs/SECURITY.md`). FastAPI dependency `require(Permission.X)`.
 
 | Permission | ADMIN | EDITOR | OPERATOR |
@@ -210,8 +210,12 @@ Argon2id (`argon2-cffi`, sane params, rehash-on-verify when params change). Poli
 | `jobs.view_own` | ✓ | ✓ | ✓ |
 | `jobs.export` | ✓ | ✓ | |
 
-- [ ] Route-introspection test: every route has `require(...)` or is in an explicit `PUBLIC_ROUTES` list.
-- [ ] Parametrized test: each role × each protected endpoint → the expected 2xx or 403.
+- [x] Route-introspection test: every route has `require(...)` or is in an explicit `PUBLIC_ROUTES` list. *(exactly one `require` per protected route. The routes walked are cross-checked against OpenAPI, so an unregistered router fails. The routes allowing PASSWORD_OK equal `PARTIAL_SESSION_ROUTES`.)*
+- [x] Parametrized test: each role × each protected endpoint → the expected 2xx or 403. *(real routes, plus a probe route per permission: all 8 × 3 pairs. Also checks the order 401 → 403 second factor → 403 forbidden, and that a role change takes effect on the next request.)*
+- Notes:
+  - **`account.self`** (all roles) was added to the matrix for self-service routes (agreed). The matrix lives in `auth/rbac.py` and `docs/SECURITY.md`, and a test keeps the two identical.
+  - **New routes** use `context: Annotated[AuthContext, Depends(require(Permission.X))]` (or `allow_partial=True` for E4.2/E4.3/E3.5, then add the route to `PARTIAL_SESSION_ROUTES`). Register new routers in `api/app.py: ROUTERS`.
+  - **Pitfall:** with `from __future__ import annotations`, FastAPI can't resolve a `Depends(...)` that refers to a local or closure variable inside `Annotated[...]`. It then quietly treats the parameter as a query parameter. Pass such dependencies as default values. The introspection test catches it, because the route then has no `require` marker.
 
 #### [ ] E3.5 User management API · P0 · deps: E3.4
 ADMIN only: `GET /admin/users`, `POST /admin/users {login, display_name, role, temp_password}` (forces a password change + TOTP setup at first login), `PATCH /admin/users/{id}` (role, display_name, is_active), `POST /admin/users/{id}/reset` (new temp password, TOTP reset). Guard: the last active ADMIN can't be deactivated or demoted. Users change their own password via `POST /auth/password`.
