@@ -217,10 +217,16 @@ Argon2id (`argon2-cffi`, sane params, rehash-on-verify when params change). Poli
   - **New routes** use `context: Annotated[AuthContext, Depends(require(Permission.X))]` (or `allow_partial=True` for E4.2/E4.3/E3.5, then add the route to `PARTIAL_SESSION_ROUTES`). Register new routers in `api/app.py: ROUTERS`.
   - **Pitfall:** with `from __future__ import annotations`, FastAPI can't resolve a `Depends(...)` that refers to a local or closure variable inside `Annotated[...]`. It then quietly treats the parameter as a query parameter. Pass such dependencies as default values. The introspection test catches it, because the route then has no `require` marker.
 
-#### [ ] E3.5 User management API · P0 · deps: E3.4
+#### [x] E3.5 User management API · P0 · deps: E3.4
 ADMIN only: `GET /admin/users`, `POST /admin/users {login, display_name, role, temp_password}` (forces a password change + TOTP setup at first login), `PATCH /admin/users/{id}` (role, display_name, is_active), `POST /admin/users/{id}/reset` (new temp password, TOTP reset). Guard: the last active ADMIN can't be deactivated or demoted. Users change their own password via `POST /auth/password`.
-- [ ] Tests: create → first login flow (password change → TOTP setup) end to end through the API.
-- [ ] Test: the last-admin guard. Test: a deactivated user can't log in and their sessions are revoked.
+- [x] Tests: create → first login flow (password change → TOTP setup) end to end through the API.
+- [x] Test: the last-admin guard. Test: a deactivated user can't log in and their sessions are revoked. *(The race test forces both transactions to read before either writes, using a DB event hook. Without the hook the two requests never overlapped, and a DEFERRED transaction passed unnoticed. Now it fails 3/3 without IMMEDIATE and passes 3/3 with it.)*
+- Notes for E3.6:
+  - Endpoints: `GET/POST /admin/users`, `PATCH /admin/users/{id}` (role, display_name, is_active), `POST /admin/users/{id}/reset {temp_password}`, `POST /auth/password {current_password, new_password}` → `{next}` (`TOTP_SETUP` | `TOTP_VERIFY` | null).
+  - Form errors are 422 `VALIDATION_FAILED` with `params.errors=[{field, code, params}]`. The fields are `login`, `display_name`, `temp_password`, `current_password` and `new_password`, and the codes include `LOGIN_TAKEN` and `PASSWORD_REUSED`.
+  - `LAST_ADMIN` is a 409.
+  - A wrong current password is a 422 field error (never 401, which would log the client out).
+- Rules: temporary passwords follow the policy. A reset clears TOTP, recovery codes and the lock, and ends sessions. Deactivation ends sessions. A password change ends the user's other sessions.
 
 #### [ ] E3.6 UI: first-run wizard, login, users, my account · P0 · deps: E1.2, E3.5, E4.2
 Screens: first-run "Utwórz konto administratora", login, forced password change, users list (Table) with a create dialog, edit role, deactivate, reset, and "Moje konto" (change password). Polish validation messages tied to their fields (`aria-describedby`), and the lockout message shows the remaining time.
@@ -429,3 +435,4 @@ Update `docs/DEVIATIONS.md` (what's done, what was simplified and why: D13, D14,
 - **B18** UI styling and design pass (layout, visual hierarchy, icons, the timeline editor's look), plus a full WCAG 2.1 AA audit with NVDA (PLAN §5.10). Deferred by D17.
 - **B19** Engine startup failures (`DB_KEY_INVALID`, `DB_KEY_MISSING`, `KEYSTORE_UNAVAILABLE`) currently show as the generic "Nie udało się uruchomić silnika". Pass the code from the engine (e.g. a JSON error line on stdout) through the supervisor to the UI, with recovery advice.
 - **B20** Default data dir `%LOCALAPPDATA%\RWAnonimizator` is also used by the io-projekt2 reference app on this machine (its `rw.db` + `vault/`). Running both would make this app refuse to start with `DB_KEY_MISSING` (fail closed, nothing is overwritten). Decide whether to rename the folder (e.g. `RWAnonimizator2`) or document it.
+- **B21** The engine fast suite takes ~64 s (AGENTS.md §7 target: < 60 s), as of E3.5 with 299 tests. No single test dominates: each of ~150 API tests creates a new SQLCipher DB and runs migrations. Options: copy a pre-migrated template DB per test, or `pytest-xdist`. Do it before the media/ML tests add more.
