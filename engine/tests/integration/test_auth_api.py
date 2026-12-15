@@ -156,7 +156,22 @@ def test_lockout_after_five_failures_then_unlock(client: TestClient, clock: Froz
     clock.advance(seconds=30)
     assert _login(client).status_code == 200
     user = _user(client, user_id)
-    assert (user.failed_attempts, user.locked_until) == (0, None)
+    # The expired lock is cleared, but only a full login (second factor, E4.3) resets the counter;
+    # otherwise re-entering the password would allow unlimited TOTP guessing.
+    assert (user.failed_attempts, user.locked_until) == (5, None)
+
+
+def test_after_a_lock_the_next_failure_relocks_until_a_full_login(
+    client: TestClient, clock: FrozenClock
+) -> None:
+    _add_user(client)
+    for _ in range(5):
+        _login(client, password="wrong")
+    clock.advance(seconds=60)
+    assert _login(client).status_code == 200  # password ok, second factor not done
+    relock = _login(client, password="wrong")
+    assert relock.status_code == 423
+    assert relock.json()["params"] == {"retry_after_s": 120}
 
 
 def test_lock_doubles_and_is_capped_at_thirty_minutes(client: TestClient, clock: FrozenClock) -> None:

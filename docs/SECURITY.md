@@ -24,9 +24,13 @@ only hides what a user can't do.
   - Unknown, inactive and wrong-password logins all answer `AUTH_INVALID_CREDENTIALS` after one
     Argon2 verification, so the code and timing are the same.
 - **Lockout:**
-  - From the 5th consecutive failure the account locks for 1 min, doubling up to 30 min. A success
-    resets it.
-  - TOTP failures count too.
+  - From the 5th consecutive failure the account locks for 1 min, doubling up to 30 min.
+  - Password, TOTP and recovery-code failures share one counter.
+  - **Only a full login resets it:** a correct TOTP code, a recovery code, or the first TOTP
+    confirmation. A correct password alone doesn't reset it. Otherwise someone who knows the
+    password could log in again after every few wrong codes and guess TOTP codes without limit.
+  - After a lock expires, the next failure locks again (doubled) until the user fully logs in
+    once.
   - `AUTH_LOCKED` reports the remaining time. That reveals that the account exists, a trade-off
     accepted so the UI can show the wait.
 - **Session tokens:**
@@ -43,6 +47,14 @@ only hides what a user can't do.
     codes and upgrades the same session to FULL, all in one transaction.
   - Wrong codes during enrollment don't count toward lockout: the user knows the secret they just
     set up, so there is nothing to guess.
+- **Verification at login (E4.3):**
+  - `POST /auth/totp/verify` takes exactly one of `{code}` or `{recovery_code}` and upgrades the
+    same session to FULL.
+  - It is refused for a session that is already FULL (so codes can't be burned), while the
+    account is locked (even with a correct code), and while a password change or enrollment is
+    pending.
+  - A used recovery code is burned (`used_at`). The response says how many codes are left.
+  - TOTP is mandatory for every role: login always ends at PASSWORD_OK.
 - **Recovery codes:**
   - 12 Crockford base32 characters (60 random bits), shown once as `XXXX-XXXX-XXXX`.
   - Only a SHA-256 of the normalized code is stored. With 60 random bits a dictionary attack is
@@ -80,7 +92,7 @@ permission like everything else.
 `POST /setup/admin` (only while no user exists), and `POST /auth/login`.
 
 **Routes that accept a PASSWORD_OK session**, i.e. before TOTP: logout, `POST /auth/totp/setup`,
-`POST /auth/totp/confirm`; later TOTP verify and password change. Every other session route answers 403
+`POST /auth/totp/confirm`, `POST /auth/totp/verify`; later password change. Every other session route answers 403
 `AUTH_SECOND_FACTOR_REQUIRED` for such a session.
 
 **Order of checks:** launch token (401) → session present and valid (401) → session stage (403

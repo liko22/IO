@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from rw_engine.auth import sessions
 from rw_engine.auth.accounts import check_login, normalize_login
-from rw_engine.auth.lockout import LockoutPolicy, is_locked, register_failure, register_success
+from rw_engine.auth.lockout import LockoutPolicy, is_locked, register_failure
 from rw_engine.auth.passwords import PasswordHasher
 from rw_engine.auth.sessions import SessionPolicy
 from rw_engine.enums import LoginNext, Role, SessionStage
@@ -104,7 +104,10 @@ def login(
             )
             error = _locked(current, now) if locked_for else _invalid()
         else:
-            register_success(current)
+            # Only a full login (second factor, E4.3) resets the failure counter. Resetting it here
+            # would let someone who knows the password guess TOTP codes without ever being locked.
+            if current.locked_until is not None and current.locked_until <= now:
+                current.locked_until = None
             if result.new_hash is not None:
                 current.password_hash = result.new_hash
             sessions.purge_expired(db, user_id=current.id, now=now, policy=session_policy)

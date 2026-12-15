@@ -30,5 +30,7 @@
   "TOTP_INVALID": "Nieprawidłowy kod. Wpisz aktualny 6-cyfrowy kod z aplikacji uwierzytelniającej.",
   "TOTP_ALREADY_ENABLED": "Weryfikacja dwuetapowa jest już włączona dla tego konta.",
   "TOTP_SETUP_REQUIRED": "Najpierw zeskanuj kod QR, aby skonfigurować aplikację uwierzytelniającą.",
-  "PASSWORD_CHANGE_REQUIRED": "Najpierw zmień hasło tymczasowe."
+  "PASSWORD_CHANGE_REQUIRED": "Najpierw zmień hasło tymczasowe.",
+  "TOTP_ALREADY_VERIFIED": "Logowanie zostało już potwierdzone kodem.",
+  "RECOVERY_CODE_INVALID": "Nieprawidłowy albo już wykorzystany kod zapasowy."
 }
