@@ -71,6 +71,7 @@ section in the same change.
 |---|---|
 | Engine setup | `cd engine; uv sync` |
 | Fetch models (SHA-256 verified) | `cd engine; uv run rw-models fetch` |
+| New DB migration (autogenerate, then review) | `cd engine; uv run rw-db revision -m "…"` (see `docs/DB_SCHEMA.md`) |
 | Desktop setup | `cd apps/desktop; pnpm install` |
 | Run app (dev, spawns engine) | `cd apps/desktop; pnpm dev` |
 | **Full check (must pass before every commit)** | `powershell -ExecutionPolicy Bypass -File scripts/check.ps1` |

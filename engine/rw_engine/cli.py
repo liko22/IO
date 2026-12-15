@@ -4,6 +4,8 @@ Contract with the Electron main process (apps/desktop/src/main/engine.ts):
 - the launch token arrives in env `RW_SESSION_TOKEN`;
 - `--port 0` picks a free port; once the server is accepting connections, exactly one line
   `{"port": N, "pid": P}` is written to stdout. All logging goes to stderr;
+- on startup the encrypted DB is opened and migrated; if that fails (wrong/missing key, keyring
+  unavailable) the error code is logged to stderr and the process exits with status 3;
 - with `--exit-on-stdin-eof` the engine shuts down when its stdin closes. Electron keeps the write
   end of that pipe open, so if Electron dies for any reason (even a hard crash), the engine follows
   instead of lingering as an orphan.
@@ -23,6 +25,7 @@ import uvicorn
 
 from rw_engine.api.app import create_app
 from rw_engine.config import Settings
+from rw_engine.errors import EngineError
 from rw_engine.logging_setup import configure_logging
 
 log = logging.getLogger(__name__)
@@ -69,7 +72,13 @@ def main(argv: list[str] | None = None) -> int:
 
     token = settings.session_token.get_secret_value()
     configure_logging(settings.log_level, secrets=(token,))
-    app = create_app(settings)
+    try:
+        app = create_app(settings)
+    except EngineError as exc:
+        # Only the code: never paths, keys or exception text (AGENTS.md §6.4). No port line follows,
+        # so the Electron supervisor reports a failed start.
+        log.error("engine startup failed", extra={"code": exc.code.value})
+        return 3
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.bind((settings.host, settings.port))

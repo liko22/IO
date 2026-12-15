@@ -151,10 +151,16 @@ Layout with a skip link, landmarks (`header`/`nav`/`main`), and navigation: **Im
 - [x] Test: field encryption round-trips, and a tampered ciphertext → exception. *(Hypothesis: any single bit flip; wrong AAD or key)*
 - Note: keyring service `RWAnonimizator`, entries `db-key` and `field-key` (64 hex chars each); `RW_DB_KEY`/`RW_FIELD_KEY` bypass the keyring. If the DB file exists but `db-key` is gone, the engine refuses with `DB_KEY_MISSING` instead of creating a new key. Losing the Credential Manager entries means losing the data, so a backup needs both the data folder and the keys; document this for admins with the installer (B13). Field blobs are `0x01 ‖ nonce(12) ‖ ct ‖ tag`, and callers must pass AAD = `"<table>.<column>:<row id>"`.
 
-#### [ ] E2.2 Schema v1 + Alembic · P0 · deps: E2.1
+#### [x] E2.2 Schema v1 + Alembic · P0 · deps: E2.1
 Alembic set up against SQLCipher. Migration `0001` creates: `users` (id, login unique case-insensitive, display_name, password_hash, role, is_active, must_change_password, totp_secret_enc, totp_enabled, totp_last_step, failed_attempts, locked_until, created_at, updated_at), `recovery_codes` (user_id, code_hash, used_at), `sessions` (token_hash, user_id, stage [`PASSWORD_OK`/`FULL`], created_at, last_seen_at, expires_at), `reporters` (id, display_name, created_by, created_at), `reporter_embeddings` (reporter_id, vector_enc, model_id, quality, created_at), `jobs` (id, created_by, source_path, status, settings_json, error_code, progress, stats_json, timestamps). The engine runs `alembic upgrade head` on startup.
-- [ ] Empty DB → `upgrade head` → `downgrade base` → `upgrade head` works (test).
-- [ ] `docs/DB_SCHEMA.md` has a table list and an ER sketch (mermaid).
+- [x] Empty DB → `upgrade head` → `downgrade base` → `upgrade head` works (test). *(plus a drift test: models == migrations; every migration has a real downgrade and imports no `rw_engine` code)*
+- [x] `docs/DB_SCHEMA.md` has a table list and an ER sketch (mermaid).
+- Notes:
+  - Times are BIGINT Unix ms UTC.
+  - DDL is now transactional. The SQLCipher driver used to autocommit DDL, so a failing migration could leave a half-built schema; fixed in `storage/db.py`.
+  - The engine exits with code 3 and logs only the error code when the DB key is wrong or missing, or the keyring is unavailable.
+  - Every test that spawns a real engine (CLI, supervisor, Playwright) uses a temp data dir, injected keys, and keyring's `fail` backend.
+  - **Login format (assumed, confirm):** lowercase ASCII `a-z0-9._-`, 3–64 characters, enforced by a DB CHECK. SQLite's NOCASE only folds ASCII, so this keeps uniqueness truly case-insensitive. E3.5 must lowercase input.
 
 ### E3 — Login & users with roles (milestone item 4)
 
@@ -381,3 +387,5 @@ Update `docs/DEVIATIONS.md` (what's done, what was simplified and why: D13, D14,
 - **B16** Settings presets ("Reportaż uliczny", "Wywiad"), saved by ADMIN (PLAN §5.4).
 - **B17** Replace non-commercial weights (SCRFD/ArcFace) with permissively licensed ones if the project ever goes beyond the course.
 - **B18** UI styling and design pass (layout, visual hierarchy, icons, the timeline editor's look), plus a full WCAG 2.1 AA audit with NVDA (PLAN §5.10). Deferred by D17.
+- **B19** Engine startup failures (`DB_KEY_INVALID`, `DB_KEY_MISSING`, `KEYSTORE_UNAVAILABLE`) currently show as the generic "Nie udało się uruchomić silnika". Pass the code from the engine (e.g. a JSON error line on stdout) through the supervisor to the UI, with recovery advice.
+- **B20** Default data dir `%LOCALAPPDATA%\RWAnonimizator` is also used by the io-projekt2 reference app on this machine (its `rw.db` + `vault/`). Running both would make this app refuse to start with `DB_KEY_MISSING` (fail closed, nothing is overwritten). Decide whether to rename the folder (e.g. `RWAnonimizator2`) or document it.

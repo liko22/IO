@@ -23,6 +23,7 @@ Rows marked **NON-COMMERCIAL** must be replaced before any commercial use (TODO.
 | PyYAML | 6.x | MIT | model manifest |
 | sqlcipher3-wheels | 0.5.7 (SQLCipher 4.12 community) | zlib/libpng (bindings); SQLCipher BSD-3-Clause | encrypted SQLite (D5) |
 | SQLAlchemy | 2.1 | MIT | DB engine/ORM |
+| alembic | 1.20 | MIT | schema migrations |
 | keyring | 25.7 | MIT | DB/field keys in Windows Credential Manager |
 | cryptography | 51.0 | Apache-2.0 OR BSD-3-Clause | AES-256-GCM field encryption, HKDF |
 | numpy | 2.5 | BSD-3-Clause | arrays (frames, audio) |

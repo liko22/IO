@@ -1,4 +1,6 @@
-import { _electron as electron, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+
+import { launchApp } from './launch';
 
 interface DialogCall {
   title?: string;
@@ -11,7 +13,7 @@ const openFile = (req: unknown): Promise<{ path: string } | null> =>
   (globalThis as unknown as { rw: { dialog: { openFile: OpenFile } } }).rw.dialog.openFile(req);
 
 test('open-file bridge: main picks the filters, returns the path or null on cancel', async () => {
-  const app = await electron.launch({ args: ['.'] });
+  const { app, cleanup } = await launchApp();
   try {
     const page = await app.firstWindow();
     // The real dialog is modal and native; replace it in main and record what it was asked for.
@@ -64,5 +66,6 @@ test('open-file bridge: main picks the filters, returns the path or null on canc
     ).toBe(2);
   } finally {
     await app.close();
+    cleanup();
   }
 });

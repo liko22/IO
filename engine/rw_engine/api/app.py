@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -15,6 +17,8 @@ from rw_engine import __version__
 from rw_engine.api.middleware import BodySizeLimitMiddleware, TokenAuthMiddleware
 from rw_engine.config import Settings
 from rw_engine.errors import ApiError, ErrorCode, error_body
+from rw_engine.storage import migrate
+from rw_engine.storage.db import open_database
 
 log = logging.getLogger(__name__)
 
@@ -28,7 +32,30 @@ def create_app(settings: Settings) -> FastAPI:
     if settings.session_token is None:
         raise ValueError("RW_SESSION_TOKEN must be set")
 
-    app = FastAPI(title="RW Anonimizator engine", version=__version__, docs_url=None, redoc_url=None)
+    # Open the encrypted DB and bring its schema to head before serving anything. Key or DB
+    # problems raise EngineError (DB_KEY_INVALID, DB_KEY_MISSING, KEYSTORE_UNAVAILABLE).
+    db = open_database(settings)
+    try:
+        migrate.upgrade(db)
+    except BaseException:
+        db.dispose()
+        raise
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        try:
+            yield
+        finally:
+            db.dispose()
+
+    app = FastAPI(
+        title="RW Anonimizator engine",
+        version=__version__,
+        docs_url=None,
+        redoc_url=None,
+        lifespan=lifespan,
+    )
+    app.state.db = db
 
     @app.exception_handler(ApiError)
     async def _api_error(_: Request, exc: ApiError) -> JSONResponse:

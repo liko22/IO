@@ -1,4 +1,6 @@
-import { _electron as electron, expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+import { launchApp } from './launch';
 
 interface EngineInfo {
   state: string;
@@ -22,7 +24,7 @@ const engineStatus = (page: Page): Promise<EngineInfo> =>
   );
 
 test('app starts hardened, in Polish, talks to the engine, survives an engine crash', async () => {
-  const app = await electron.launch({ args: ['.'] });
+  const { app, cleanup } = await launchApp();
   let enginePids: number[] = [];
   try {
     const page = await app.firstWindow();
@@ -81,6 +83,7 @@ test('app starts hardened, in Polish, talks to the engine, survives an engine cr
     enginePids.push((await engineStatus(page)).pid ?? 0);
   } finally {
     await app.close();
+    cleanup();
   }
 
   // Closing the app must not leave a python.exe behind.

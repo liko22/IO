@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import sqlcipher3
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Connection, Engine, create_engine, event
 from sqlalchemy.pool import NullPool
 
 from rw_engine.config import Settings
@@ -45,6 +45,9 @@ def _connect(path: Path, key: bytes) -> Any:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS:d}")
         conn.execute("PRAGMA secure_delete = ON")
+        # Let SQLAlchemy own transactions (see `_begin`). Otherwise the driver runs DDL in
+        # autocommit, and a failing migration would leave a half-built schema.
+        conn.isolation_level = None
     except BaseException:
         conn.close()
         raise
@@ -61,9 +64,15 @@ def create_db_engine(path: Path, key: bytes) -> Engine:
         # Fresh connection each time, so every one gets the pragmas above; cheap with a raw key.
         poolclass=NullPool,
     )
+    event.listen(engine, "begin", _begin)
     with engine.connect():
         pass  # fail now, not at the first query, if the key is wrong
     return engine
+
+
+def _begin(conn: Connection) -> None:
+    # SQLAlchemy's documented recipe for SQLite drivers: an explicit BEGIN makes DDL transactional.
+    conn.exec_driver_sql("BEGIN")
 
 
 def open_database(settings: Settings) -> Engine:

@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "RW Anonimizator - local processing engine (pseudonymisation of video and audio)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic>=1.20.1",
     "av>=14",
     "cryptography>=51.0.1",
     "fastapi>=0.115",
@@ -20,6 +21,7 @@ dependencies = [
 [project.scripts]
 rw-engine = "rw_engine.cli:main"
 rw-models = "rw_engine.models.fetch:main"
+rw-db = "rw_engine.storage.dev_cli:main"
 
 [build-system]
 requires = ["hatchling"]

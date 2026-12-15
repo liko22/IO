@@ -93,3 +93,15 @@ def test_constraint_violations_are_sqlalchemy_integrity_errors(db_path: Path, ke
 def test_key_must_be_32_bytes(db_path: Path) -> None:
     with pytest.raises(ValueError, match="32 bytes"):
         create_db_engine(db_path, b"short")
+
+
+def test_ddl_is_transactional(db_path: Path, key: bytes) -> None:
+    """A failing migration must not leave half a schema behind."""
+    engine = create_db_engine(db_path, key)
+    with pytest.raises(RuntimeError), engine.begin() as conn:
+        conn.execute(text("CREATE TABLE half_done (x INTEGER)"))
+        raise RuntimeError("migration step failed")
+    with engine.connect() as conn:
+        names = conn.execute(text("SELECT name FROM sqlite_master WHERE type = 'table'")).scalars()
+        assert "half_done" not in list(names)
+    engine.dispose()

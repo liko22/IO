@@ -38,6 +38,8 @@ def settings(tmp_path: Path, token: str) -> Settings:
         model_dir=tmp_path / "models",
         session_token=token,  # type: ignore[arg-type]  # pydantic coerces str -> SecretStr
         max_body_bytes=1024,
+        db_key=secrets.token_bytes(32).hex(),  # type: ignore[arg-type]
+        field_key=secrets.token_bytes(32).hex(),  # type: ignore[arg-type]
     )
 
 
