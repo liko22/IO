@@ -217,9 +217,14 @@ Screens: first-run "Utwórz konto administratora", login, forced password change
 
 ### E4 — 2FA TOTP (milestone item 5)
 
-#### [ ] E4.1 TOTP service · P0 · deps: E2.1
+#### [x] E4.1 TOTP service · P0 · deps: E2.1
 `pyotp`: 160-bit random secret (base32), SHA-1, **6 digits**, 30 s step, accepted window ±1 step, **replay protection** (rejects a step ≤ `totp_last_step`). Provisioning URI `otpauth://totp/RW%20Anonimizator:<login>?secret=…&issuer=RW%20Anonimizator&digits=6&period=30`. The secret is stored only field-encrypted (E2.1).
-- [ ] Tests: RFC 6238 SHA-1 vectors (truncated to 6 digits), window edges, replay rejected, wrong code rejected.
+- [x] Tests: RFC 6238 SHA-1 vectors (truncated to 6 digits), window edges, replay rejected, wrong code rejected. *(plus the exact URI string, also parsed back with pyotp; per-user sealing; Hypothesis. Checked that removing the replay filter, or setting the window to 0 or 2, makes tests fail.)*
+- Notes:
+  - `auth/totp.py` is pure: the caller passes `now_s`.
+  - `verify()` returns the **matched step**. E4.2/E4.3 must store it as `users.totp_last_step` in the same transaction; that store is the replay protection.
+  - Store the secret only through `seal_secret`/`open_secret` (AAD `users.totp_secret:<id>`).
+  - The API error codes (`TOTP_INVALID`, …) come with E4.2/E4.3.
 
 #### [ ] E4.2 Enrollment API · P0 · deps: E4.1, E3.3
 `POST /auth/totp/setup` (session `PASSWORD_OK`, TOTP not yet enabled) → `{qr_svg, manual_key, uri}`. The QR is rendered **locally** with `segno` as an SVG string; no external service. `POST /auth/totp/confirm {code}` → enables TOTP, returns **10 one-time recovery codes** (shown once, stored as hashes), and upgrades the session to `FULL`. Re-running setup before confirmation rotates the secret.

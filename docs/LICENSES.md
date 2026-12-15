@@ -25,6 +25,7 @@ Rows marked **NON-COMMERCIAL** must be replaced before any commercial use (TODO.
 | SQLAlchemy | 2.1 | MIT | DB engine/ORM |
 | alembic | 1.20 | MIT | schema migrations |
 | argon2-cffi | 25.1 | MIT | Argon2id password hashing |
+| pyotp | 2.12 | MIT | TOTP code generation (RFC 6238); matching and replay protection are our own |
 | keyring | 25.7 | MIT | DB/field keys in Windows Credential Manager |
 | cryptography | 51.0 | Apache-2.0 OR BSD-3-Clause | AES-256-GCM field encryption, HKDF |
 | numpy | 2.5 | BSD-3-Clause | arrays (frames, audio) |
