@@ -164,9 +164,16 @@ Alembic set up against SQLCipher. Migration `0001` creates: `users` (id, login u
 
 ### E3 — Login & users with roles (milestone item 4)
 
-#### [ ] E3.1 Password service · P0 · deps: E2.2
+#### [x] E3.1 Password service · P0 · deps: E2.2
 Argon2id (`argon2-cffi`, sane params, rehash-on-verify when params change). Policy: ≥12 characters, not equal to the login, not in a small common-password list (bundled, ~1k entries).
-- [ ] Unit tests: hash/verify, rejection reasons as error codes, rehash path.
+- [x] Unit tests: hash/verify, rejection reasons as error codes, rehash path. *(checked that removing the rehash check, the casefold, or NFKC makes tests fail)*
+- Notes:
+  - `auth/passwords.py` (`PasswordHasher.verify` → `VerifyResult(ok, new_hash)`; E3.3 must store `new_hash`) and `auth/password_policy.py` (`check()` returns **all** violations).
+  - Passwords are NFKC-normalized before checking and hashing.
+  - Argon2id t=3 / 64 MiB / p=4 (RFC 9106 low-memory), set via `RW_ARGON2_*`.
+  - **Maximum 256 characters** (`PASSWORD_TOO_LONG`) is our addition, to cap the work per request.
+  - Blocklist: 1117 entries (SecLists top 1000, MIT, plus 118 own Polish entries). Only 30 entries are ≥ 12 characters, so the length rule does most of the work and the list catches long, predictable ones like `qwertyuiop12`.
+  - Constant-time handling of unknown logins (a dummy verify) is left to E3.3.
 
 #### [ ] E3.2 First-run admin bootstrap · P0 · deps: E3.1
 `GET /setup/status` → `{needs_admin: bool}`. `POST /setup/admin` creates the first ADMIN **only when there are zero users** (otherwise 409), then continues to TOTP enrollment (E4.2).

@@ -11,5 +11,10 @@
   "DB_KEY_INVALID": "Nie można otworzyć bazy danych: klucz szyfrowania nie pasuje albo plik bazy jest uszkodzony.",
   "DB_KEY_MISSING": "Nie znaleziono klucza szyfrowania bazy danych w Menedżerze poświadczeń Windows. Bez niego baza nie może zostać otwarta.",
   "KEYSTORE_UNAVAILABLE": "Menedżer poświadczeń Windows jest niedostępny albo zawiera nieprawidłowy klucz.",
-  "FIELD_DECRYPT_FAILED": "Nie udało się odszyfrować zapisanych danych. Mogły zostać zmienione."
+  "FIELD_DECRYPT_FAILED": "Nie udało się odszyfrować zapisanych danych. Mogły zostać zmienione.",
+  "PASSWORD_TOO_SHORT": "Hasło musi mieć co najmniej {{min_length}} znaków.",
+  "PASSWORD_TOO_LONG": "Hasło może mieć najwyżej {{max_length}} znaków.",
+  "PASSWORD_EQUALS_LOGIN": "Hasło nie może być takie samo jak login.",
+  "PASSWORD_TOO_COMMON": "To hasło jest zbyt popularne i łatwe do odgadnięcia. Wybierz inne.",
+  "PASSWORD_HASH_INVALID": "Zapisane hasło tego konta jest uszkodzone. Poproś administratora o zresetowanie hasła."
 }

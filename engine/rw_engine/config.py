@@ -39,6 +39,15 @@ class Settings(BaseSettings):
     db_key: SecretStr | None = None
     field_key: SecretStr | None = None
 
+    # Argon2id cost: RFC 9106 §4, second recommended option ("low-memory"): t=3, m=64 MiB, p=4.
+    # About 50-100 ms per hash on a laptop CPU. Changing these rehashes passwords at next login.
+    argon2_time_cost: int = Field(default=3, ge=1, le=10)
+    argon2_memory_kib: int = Field(default=64 * 1024, ge=8 * 1024, le=1024 * 1024)
+    argon2_parallelism: int = Field(default=4, ge=1, le=16)
+    # Password policy (TODO.md E3.1). The maximum is ours: it caps hashing work per request.
+    password_min_length: int = Field(default=12, ge=8)
+    password_max_length: int = Field(default=256, ge=64, le=4096)
+
     @field_validator("db_key", "field_key")
     @classmethod
     def _hex_key(cls, value: SecretStr | None) -> SecretStr | None:

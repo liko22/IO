@@ -5,6 +5,7 @@ description = "RW Anonimizator - local processing engine (pseudonymisation of vi
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
     "av>=14",
     "cryptography>=51.0.1",
     "fastapi>=0.115",
@@ -50,7 +51,7 @@ ignore = [
 python_version = "3.12"
 strict = true
 warn_unused_ignores = true
-files = ["rw_engine", "tests"]
+files = ["rw_engine", "tests", "scripts"]
 
 [[tool.mypy.overrides]]
 module = ["sqlcipher3", "sqlcipher3.*"]  # ships no type information
