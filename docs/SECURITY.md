@@ -61,6 +61,26 @@ only hides what a user can't do.
     impossible, so Argon2 would add nothing. A fast hash keeps the login check to one indexed
     lookup instead of up to 10 Argon2 verifications.
 
+## User management (E3.5)
+
+- Only ADMIN (`users.manage`) can list, create, edit, deactivate and reset users
+  (`/admin/users…`).
+- **Temporary passwords** must satisfy the password policy. A new or reset user must change the
+  password at the first login, then set up TOTP.
+- **Last active ADMIN:** can't be demoted or deactivated (409 `LAST_ADMIN`). The check runs inside
+  a write-locked transaction, so two admins demoting each other at once can't both succeed.
+- **Deactivation** deletes all of the user's sessions. Login then answers like an unknown account.
+- **Reset:**
+  - sets a new temporary password;
+  - turns TOTP off, deleting the secret and the recovery codes;
+  - clears the lockout, which is also how an admin unlocks an account;
+  - deletes all of the user's sessions.
+- **Own password** (`POST /auth/password`, allowed before TOTP so a forced change can happen first):
+  - The current password is required. A wrong one is a field error (422, not 401, which would log
+    the client out) and counts toward lockout.
+  - The new password must follow the policy and differ from the current one.
+  - On success all other sessions of the user end.
+
 ## Roles and permissions (E3.4)
 
 Three roles (D8). Every route except the public ones declares exactly one permission with
@@ -92,7 +112,7 @@ permission like everything else.
 `POST /setup/admin` (only while no user exists), and `POST /auth/login`.
 
 **Routes that accept a PASSWORD_OK session**, i.e. before TOTP: logout, `POST /auth/totp/setup`,
-`POST /auth/totp/confirm`, `POST /auth/totp/verify`; later password change. Every other session route answers 403
+`POST /auth/totp/confirm`, `POST /auth/totp/verify`, `POST /auth/password`. Every other session route answers 403
 `AUTH_SECOND_FACTOR_REQUIRED` for such a session.
 
 **Order of checks:** launch token (401) → session present and valid (401) → session stage (403

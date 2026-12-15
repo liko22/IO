@@ -32,5 +32,9 @@
   "TOTP_SETUP_REQUIRED": "Najpierw zeskanuj kod QR, aby skonfigurować aplikację uwierzytelniającą.",
   "PASSWORD_CHANGE_REQUIRED": "Najpierw zmień hasło tymczasowe.",
   "TOTP_ALREADY_VERIFIED": "Logowanie zostało już potwierdzone kodem.",
-  "RECOVERY_CODE_INVALID": "Nieprawidłowy albo już wykorzystany kod zapasowy."
+  "RECOVERY_CODE_INVALID": "Nieprawidłowy albo już wykorzystany kod zapasowy.",
+  "LOGIN_TAKEN": "Ten login jest już zajęty.",
+  "LAST_ADMIN": "Nie można odebrać uprawnień ani dezaktywować ostatniego aktywnego administratora.",
+  "CURRENT_PASSWORD_INVALID": "Obecne hasło jest nieprawidłowe.",
+  "PASSWORD_REUSED": "Nowe hasło musi być inne niż obecne."
 }

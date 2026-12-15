@@ -36,6 +36,7 @@ PARTIAL_SESSION_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/auth/totp/setup"),
         ("POST", "/auth/totp/confirm"),
         ("POST", "/auth/totp/verify"),
+        ("POST", "/auth/password"),
     }
 )
 
