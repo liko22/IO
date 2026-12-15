@@ -186,7 +186,7 @@ Argon2id (`argon2-cffi`, sane params, rehash-on-verify when params change). Poli
 
 #### [x] E3.3 Login, sessions, lockout · P0 · deps: E3.1, E4.1
 `POST /auth/login {login, password}` → a session at stage `PASSWORD_OK`, plus `next: "TOTP_SETUP" | "TOTP_VERIFY" | "CHANGE_PASSWORD"`. A session only becomes `FULL` after TOTP succeeds (E4.3). Generic error `AUTH_INVALID_CREDENTIALS` (no user enumeration; constant-ish time even for unknown logins). Lockout after 5 failures: 1 min, then doubling, max 30 min, reset on success. Idle timeout 15 min (sliding), absolute 12 h. `POST /auth/logout`, `GET /auth/me`. Session tokens are stored only as SHA-256 hashes. The client sends the session token in the **`X-RW-Session`** header (set up in E1.2; `Authorization` stays the launch token). The UI wires `POST /auth/logout` into "Wyloguj" (`app/Layout.tsx`).
-- [x] Tests: wrong password, unknown user (same code), lockout and unlock timing (frozen clock), idle expiry, logout invalidates the session. *(also: the absolute 12 h limit, doubling up to the 30 min cap, a dummy verify for unknown logins, inactive users, rehash on login, nothing secret in logs, 10 parallel failures counted exactly)*
+- [x] Tests: wrong password, unknown user (same code), lockout and unlock timing (frozen clock), idle expiry, logout invalidates the session. *(also: the absolute 12 h limit, doubling up to the 30 min cap, a dummy verify for unknown logins, inactive users, rehash on login, nothing secret in logs, 10 parallel failures counted exactly)* *(Lockout counter reset changed in E4.3: only a full login resets it.)*
 - [x] A `PASSWORD_OK` session gets 403 on every endpoint except the TOTP/password-change endpoints (test). *(every route with the `X-RW-Session` header in the OpenAPI schema is called with a PASSWORD_OK session; checked that it fails if `FullSession` accepts PASSWORD_OK)*
 - Notes for later tasks:
   - **Protected routes** use `FullSession` (`api/session_deps.py`); E3.4's `require()` should build on it.
@@ -252,9 +252,11 @@ Screens: first-run "Utwórz konto administratora", login, forced password change
   - Recovery codes are returned once by `/auth/totp/confirm`.
 - Change: recovery codes are hashed with SHA-256, not Argon2 (60 random bits; see SECURITY.md). DB_SCHEMA.md was corrected.
 
-#### [ ] E4.3 Verify at login · P0 · deps: E4.2
+#### [x] E4.3 Verify at login · P0 · deps: E4.2
 `POST /auth/totp/verify {code}` or `{recovery_code}` upgrades the session to `FULL`. A used recovery code is burned. TOTP failures count toward the lockout (E3.3). TOTP is mandatory for every role; there's no way to skip it.
-- [ ] Tests: valid → FULL, replayed code → rejected, recovery code works exactly once, failures cause lockout.
+- [x] Tests: valid → FULL, replayed code → rejected, recovery code works exactly once, failures cause lockout. *(also: locked means even a correct code is refused, wrong recovery codes count, second factor required for every role, FULL sessions can't burn codes, exactly one of code/recovery_code, nothing secret in logs. Checked that not storing the step, not burning the code, or not counting failures makes tests fail.)*
+- **Security fix (affects E3.3):** a correct password no longer resets the failure counter; only a full login does (TOTP, recovery code, or the first enrollment confirm). Before, someone who knew the password could log in again after every 4 wrong TOTP codes and guess without limit. A test shows this, and fails if the old reset comes back. E3.3's unlock test was updated and a re-lock test added.
+- Note for E4.4: `/auth/totp/verify` returns `recovery_codes_left`; warn when it gets low.
 
 #### [ ] E4.4 UI: enrollment + verification · P0 · deps: E4.2, E1.2
 Enrollment screen: QR image (inline SVG, `role="img"`, Polish `aria-label`), the manual key grouped in 4-character blocks with a copy button, a 6-digit input (`inputmode="numeric"`, `autocomplete="one-time-code"`), then the recovery-codes screen (copy/save to a .txt file via the native dialog, and "Zapisałem kody" confirmation required). Verification screen with a "Użyj kodu zapasowego" toggle.

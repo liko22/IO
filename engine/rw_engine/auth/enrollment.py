@@ -16,6 +16,7 @@ from sqlalchemy import Engine, delete, update
 from sqlalchemy.orm import Session
 
 from rw_engine.auth import recovery_codes, totp
+from rw_engine.auth.lockout import register_success
 from rw_engine.crypto.field import FieldCipher
 from rw_engine.enums import SessionStage
 from rw_engine.errors import ApiError, ErrorCode
@@ -71,6 +72,7 @@ def confirm(
             raise ApiError(400, ErrorCode.TOTP_INVALID)
 
         user.totp_enabled = True
+        register_success(user)  # the first full login: reset the failure counter
         user.totp_last_step = step  # this code (and every earlier one) is now used
         codes = recovery_codes.generate()
         db.execute(delete(RecoveryCode).where(RecoveryCode.user_id == user.id))
