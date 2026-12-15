@@ -5,11 +5,15 @@ description = "RW Anonimizator - local processing engine (pseudonymisation of vi
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "av>=14",
+    "cryptography>=51.0.1",
     "fastapi>=0.115",
+    "keyring>=25.7.0",
     "numpy>=2",
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
     "pyyaml>=6",
+    "sqlalchemy>=2.1.10",
+    "sqlcipher3-wheels>=0.5.7",
     "uvicorn>=0.32",
 ]
 
@@ -45,6 +49,10 @@ python_version = "3.12"
 strict = true
 warn_unused_ignores = true
 files = ["rw_engine", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["sqlcipher3", "sqlcipher3.*"]  # ships no type information
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

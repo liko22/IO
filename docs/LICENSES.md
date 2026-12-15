@@ -21,6 +21,10 @@ Rows marked **NON-COMMERCIAL** must be replaced before any commercial use (TODO.
 | pydantic | 2.14 | MIT | schemas, validation |
 | pydantic-settings | 2.16 | MIT | typed `RW_*` settings |
 | PyYAML | 6.x | MIT | model manifest |
+| sqlcipher3-wheels | 0.5.7 (SQLCipher 4.12 community) | zlib/libpng (bindings); SQLCipher BSD-3-Clause | encrypted SQLite (D5) |
+| SQLAlchemy | 2.1 | MIT | DB engine/ORM |
+| keyring | 25.7 | MIT | DB/field keys in Windows Credential Manager |
+| cryptography | 51.0 | Apache-2.0 OR BSD-3-Clause | AES-256-GCM field encryption, HKDF |
 | numpy | 2.5 | BSD-3-Clause | arrays (frames, audio) |
 | av (PyAV) | 19.1 | BSD-3-Clause (bindings) | FFmpeg 9.1 bindings. ⚠ **The wheel's bundled FFmpeg build includes libx264 and libx265 (GPL-2.0+)**, so the shipped binary is GPL as a whole. This applies whichever encoder is called; avoiding it needs a custom LGPL build. Open decision: TODO.md Q4. |
 | *dev:* pytest, pytest-timeout, hypothesis, httpx2, ruff, mypy | see `uv.lock` | MIT / MPL-2.0 (hypothesis) / BSD-3 (httpx2) | tests, lint, types |

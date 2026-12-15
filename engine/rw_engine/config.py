@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # engine/rw_engine/config.py -> repo root is two levels above the package directory
 REPO_ROOT = Path(__file__).resolve().parents[2]
+_HEX_KEY = re.compile(r"[0-9a-f]{64}")
 
 
 def _default_data_dir() -> Path:
@@ -32,6 +34,21 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # Requests carry JSON only (media is referenced by path), so 1 MiB is generous.
     max_body_bytes: int = Field(default=1024 * 1024, gt=0)
+    # 256-bit keys as 64 lowercase hex chars. Normally unset: the keys then live in the OS keyring
+    # (crypto/keys.py). Setting them bypasses the keyring; tests and CI use this.
+    db_key: SecretStr | None = None
+    field_key: SecretStr | None = None
+
+    @field_validator("db_key", "field_key")
+    @classmethod
+    def _hex_key(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and _HEX_KEY.fullmatch(value.get_secret_value()) is None:
+            raise ValueError("must be 64 lowercase hex characters (256 bits)")
+        return value
+
+    @property
+    def db_path(self) -> Path:
+        return self.data_dir / "rw.db"
 
     @property
     def host(self) -> str:

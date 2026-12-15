@@ -7,5 +7,9 @@
   "INTERNAL_ERROR": "Wystąpił nieoczekiwany błąd silnika przetwarzania.",
   "NETWORK_ERROR": "Brak połączenia z silnikiem przetwarzania.",
   "RESPONSE_INVALID": "Silnik przetwarzania zwrócił nieoczekiwaną odpowiedź.",
-  "UNKNOWN_ERROR": "Wystąpił nieznany błąd (kod HTTP {{status}})."
+  "UNKNOWN_ERROR": "Wystąpił nieznany błąd (kod HTTP {{status}}).",
+  "DB_KEY_INVALID": "Nie można otworzyć bazy danych: klucz szyfrowania nie pasuje albo plik bazy jest uszkodzony.",
+  "DB_KEY_MISSING": "Nie znaleziono klucza szyfrowania bazy danych w Menedżerze poświadczeń Windows. Bez niego baza nie może zostać otwarta.",
+  "KEYSTORE_UNAVAILABLE": "Menedżer poświadczeń Windows jest niedostępny albo zawiera nieprawidłowy klucz.",
+  "FIELD_DECRYPT_FAILED": "Nie udało się odszyfrować zapisanych danych. Mogły zostać zmienione."
 }

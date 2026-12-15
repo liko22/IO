@@ -13,6 +13,19 @@ class ErrorCode(StrEnum):
     REQUEST_INVALID = "REQUEST_INVALID"
     NOT_FOUND = "NOT_FOUND"
     INTERNAL_ERROR = "INTERNAL_ERROR"
+    DB_KEY_INVALID = "DB_KEY_INVALID"
+    DB_KEY_MISSING = "DB_KEY_MISSING"
+    KEYSTORE_UNAVAILABLE = "KEYSTORE_UNAVAILABLE"
+    FIELD_DECRYPT_FAILED = "FIELD_DECRYPT_FAILED"
+
+
+class EngineError(Exception):
+    """A domain failure identified by a code. The API layer decides the HTTP status."""
+
+    def __init__(self, code: ErrorCode, params: dict[str, Any] | None = None) -> None:
+        super().__init__(code.value)
+        self.code = code
+        self.params = params or {}
 
 
 class ApiError(Exception):

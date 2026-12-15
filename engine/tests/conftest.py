@@ -1,14 +1,29 @@
 from __future__ import annotations
 
 import secrets
+from collections.abc import Iterator
 from pathlib import Path
 
+import keyring
 import pytest
 from fastapi.testclient import TestClient
 
 from rw_engine.api.app import create_app
 from rw_engine.config import Settings
+from tests.keyring_memory import MemoryKeyring
 from tests.media import MediaFixtures
+
+
+@pytest.fixture(autouse=True)
+def memory_keyring() -> Iterator[MemoryKeyring]:
+    """Every test gets a fresh in-memory keyring; the real Credential Manager is never used."""
+    previous = keyring.get_keyring()
+    backend = MemoryKeyring()
+    keyring.set_keyring(backend)
+    try:
+        yield backend
+    finally:
+        keyring.set_keyring(previous)
 
 
 @pytest.fixture

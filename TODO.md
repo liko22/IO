@@ -144,11 +144,12 @@ Layout with a skip link, landmarks (`header`/`nav`/`main`), and navigation: **Im
 
 ### E2 — Database (milestone item 3)
 
-#### [ ] E2.1 SQLCipher engine + key management · P0 · deps: E0.2
+#### [x] E2.1 SQLCipher engine + key management · P0 · deps: E0.2
 `storage/db.py`: SQLAlchemy 2 engine on `sqlcipher3` with `PRAGMA key` (raw 256-bit hex key), `cipher_compatibility = 4`, `foreign_keys=ON`, WAL. Key management (`crypto/keys.py`): on first start, generate a random key and store it in `keyring` (service `RWAnonimizator`); after that, load it. Tests inject the key via settings and use an in-memory keyring backend. Field-level AES-256-GCM helper (`crypto/field.py`) whose key is derived through HKDF from a second keyring secret.
-- [ ] Test: the DB file does **not** start with `SQLite format 3` and contains no inserted plaintext marker string.
-- [ ] Test: opening with a wrong key fails with a clear error code (`DB_KEY_INVALID`).
-- [ ] Test: field encryption round-trips, and a tampered ciphertext → exception.
+- [x] Test: the DB file does **not** start with `SQLite format 3` and contains no inserted plaintext marker string. *(checked in the main, WAL and SHM files)*
+- [x] Test: opening with a wrong key fails with a clear error code (`DB_KEY_INVALID`). *(also for an unencrypted SQLite file)*
+- [x] Test: field encryption round-trips, and a tampered ciphertext → exception. *(Hypothesis: any single bit flip; wrong AAD or key)*
+- Note: keyring service `RWAnonimizator`, entries `db-key` and `field-key` (64 hex chars each); `RW_DB_KEY`/`RW_FIELD_KEY` bypass the keyring. If the DB file exists but `db-key` is gone, the engine refuses with `DB_KEY_MISSING` instead of creating a new key. Losing the Credential Manager entries means losing the data, so a backup needs both the data folder and the keys; document this for admins with the installer (B13). Field blobs are `0x01 ‖ nonce(12) ‖ ct ‖ tag`, and callers must pass AAD = `"<table>.<column>:<row id>"`.
 
 #### [ ] E2.2 Schema v1 + Alembic · P0 · deps: E2.1
 Alembic set up against SQLCipher. Migration `0001` creates: `users` (id, login unique case-insensitive, display_name, password_hash, role, is_active, must_change_password, totp_secret_enc, totp_enabled, totp_last_step, failed_attempts, locked_until, created_at, updated_at), `recovery_codes` (user_id, code_hash, used_at), `sessions` (token_hash, user_id, stage [`PASSWORD_OK`/`FULL`], created_at, last_seen_at, expires_at), `reporters` (id, display_name, created_by, created_at), `reporter_embeddings` (reporter_id, vector_enc, model_id, quality, created_at), `jobs` (id, created_by, source_path, status, settings_json, error_code, progress, stats_json, timestamps). The engine runs `alembic upgrade head` on startup.
