@@ -8,6 +8,6 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     // Renderer tests opt into jsdom with a `// @vitest-environment jsdom` docblock.
     environment: 'node',
-    setupFiles: ['./vitest.setup.ts'],
+    setupFiles: ['./vitest.setup.ts', './src/renderer/test-setup.ts'],
   },
 });

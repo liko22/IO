@@ -4,6 +4,8 @@ import {
   AppInfoSchema,
   EngineStatusSchema,
   IpcChannel,
+  OpenFileRequestSchema,
+  OpenFileResultSchema,
   type EngineStatus,
   type RwApi,
 } from '../shared/ipc';
@@ -28,6 +30,14 @@ const api: RwApi = {
     },
     async retry() {
       await ipcRenderer.invoke(IpcChannel.engineRetry);
+    },
+  },
+  dialog: {
+    async openFile(request) {
+      const payload = OpenFileRequestSchema.parse(request);
+      return OpenFileResultSchema.parse(
+        await ipcRenderer.invoke(IpcChannel.dialogOpenFile, payload),
+      );
     },
   },
 };

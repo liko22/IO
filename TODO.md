@@ -127,10 +127,11 @@ Pytest fixtures (session-scoped, cached in `engine/tests/.media-cache/`, gitigno
 
 ### E1 — UI skeleton (milestone item 1)
 
-#### [ ] E1.1 i18n + minimal component wrappers · P0 · deps: E0.3
+#### [x] E1.1 i18n + minimal component wrappers · P0 · deps: E0.3
 `react-i18next` with `pl` only, namespaced JSON in `i18n/pl/`, `<html lang="pl">`, `pl-PL` date and number formats. A test fails on any missing key, on keys used in code but absent from JSON, and on wrong Polish plural forms (1 plik / 2 pliki / 5 plików). Components (D17): use React Aria Components **directly** in features; add a thin, unstyled wrapper in `components/` only when it carries logic or is repeated: **FormField** (label + input + error text tied via `aria-describedby`), **FileField** (shows the chosen path; opens the native dialog through preload), **Notice** (`role="alert"` / `role="status"` region). Add others only when a feature task needs them. One global `styles.css` (≤ ~80 lines: layout, spacing, readable font, `:focus-visible` left at browser default).
-- [ ] Vitest tests for the wrappers that have logic (FormField error wiring, FileField).
-- [ ] The i18n completeness test exists and passes.
+- [x] Vitest tests for the wrappers that have logic (FormField error wiring, FileField). *(plus `e2e/dialog.spec.ts`: the real preload → main bridge with a stubbed native dialog; main picks the extensions, extra request fields are rejected)*
+- [x] The i18n completeness test exists and passes. *(`i18n/i18n.test.ts`; checked that it fails on a removed key and on a wrong `_few` form. A missing key at render time fails any test via `test-setup.ts`.)*
+- Note: the native dialog is IPC `dialog:open-file {kind, title, filterName}`. The renderer names only a kind (`media`/`image`), and the extensions live in `src/main/dialogs.ts`. Save dialogs come with the tasks that need them (E4.4, E6.4).
 
 #### [ ] E1.2 App shell + routing + API client · P0 · deps: E1.1, E0.4
 Layout with a skip link, landmarks (`header`/`nav`/`main`), and navigation: **Import / Zadania**, **Reporterzy**, **Użytkownicy** (ADMIN only), **Moje konto**, **Wyloguj**. Router with an auth guard (unauthenticated → login; role-gated routes → "Brak uprawnień" screen). Typed API client: base URL and token from preload, session token header, maps error codes to i18n, and handles 401 globally by sending the user to the login screen. Placeholder pages for every route.

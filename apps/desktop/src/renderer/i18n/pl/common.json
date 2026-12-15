@@ -13,5 +13,11 @@
       "ENGINE_START_FAILED": "Nie udało się uruchomić silnika przetwarzania.",
       "ENGINE_CRASHED": "Silnik przetwarzania przestał działać i nie dał się ponownie uruchomić."
     }
+  },
+  "units": {
+    "files_one": "{{count, number}} plik",
+    "files_few": "{{count, number}} pliki",
+    "files_many": "{{count, number}} plików",
+    "files_other": "{{count, number}} pliku"
   }
 }
