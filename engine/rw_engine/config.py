@@ -47,6 +47,15 @@ class Settings(BaseSettings):
     # Password policy (TODO.md E3.1). The maximum is ours: it caps hashing work per request.
     password_min_length: int = Field(default=12, ge=8)
     password_max_length: int = Field(default=256, ge=64, le=4096)
+    # Sessions (TODO.md E3.3): 15 min sliding idle timeout, 12 h absolute lifetime. last_seen_at is
+    # written at most every `session_touch_interval_s` so that reads don't all become writes.
+    session_idle_timeout_s: int = Field(default=15 * 60, ge=60)
+    session_absolute_timeout_s: int = Field(default=12 * 3600, ge=600)
+    session_touch_interval_s: int = Field(default=30, ge=1)
+    # Lockout (TODO.md E3.3): from the 5th consecutive failure, 1 min, doubling, capped at 30 min.
+    lockout_threshold: int = Field(default=5, ge=1)
+    lockout_base_s: int = Field(default=60, ge=1)
+    lockout_max_s: int = Field(default=30 * 60, ge=1)
 
     @field_validator("db_key", "field_key")
     @classmethod

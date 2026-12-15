@@ -6,7 +6,9 @@ hashes are ever logged.
 
 from __future__ import annotations
 
+import contextlib
 import logging
+import secrets
 from dataclasses import dataclass
 
 import argon2
@@ -34,6 +36,8 @@ class PasswordHasher:
             parallelism=parallelism,
             type=argon2.Type.ID,
         )
+        # Verified against for unknown logins, so they cost the same as a wrong password (E3.3).
+        self._dummy_hash = self._hasher.hash(secrets.token_urlsafe(16))
 
     @classmethod
     def from_settings(cls, settings: Settings) -> PasswordHasher:
@@ -45,6 +49,11 @@ class PasswordHasher:
 
     def hash(self, password: str) -> str:
         return self._hasher.hash(normalize(password))
+
+    def verify_dummy(self, password: str) -> None:
+        """Spend one real verification on nothing: hides whether a login exists (timing)."""
+        with contextlib.suppress(VerificationError):
+            self._hasher.verify(self._dummy_hash, normalize(password))
 
     def verify(self, stored_hash: str, password: str) -> VerifyResult:
         try:

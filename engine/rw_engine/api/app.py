@@ -14,9 +14,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.cors import CORSMiddleware
 
 from rw_engine import __version__
-from rw_engine.api import setup
+from rw_engine.api import auth, setup
 from rw_engine.api.middleware import BodySizeLimitMiddleware, TokenAuthMiddleware
+from rw_engine.auth.lockout import LockoutPolicy
 from rw_engine.auth.passwords import PasswordHasher
+from rw_engine.auth.sessions import SessionPolicy
+from rw_engine.clock import Clock, system_clock
 from rw_engine.config import Settings
 from rw_engine.errors import ApiError, ErrorCode, error_body
 from rw_engine.storage import migrate
@@ -30,7 +33,7 @@ class HealthResponse(BaseModel):
     version: str
 
 
-def create_app(settings: Settings) -> FastAPI:
+def create_app(settings: Settings, *, clock: Clock = system_clock) -> FastAPI:
     if settings.session_token is None:
         raise ValueError("RW_SESSION_TOKEN must be set")
 
@@ -60,6 +63,9 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.db = db
     app.state.settings = settings
     app.state.password_hasher = PasswordHasher.from_settings(settings)
+    app.state.clock = clock
+    app.state.session_policy = SessionPolicy.from_settings(settings)
+    app.state.lockout_policy = LockoutPolicy.from_settings(settings)
 
     @app.exception_handler(ApiError)
     async def _api_error(_: Request, exc: ApiError) -> JSONResponse:
@@ -86,6 +92,7 @@ def create_app(settings: Settings) -> FastAPI:
         return HealthResponse(status="ok", version=__version__)
 
     app.include_router(setup.router)
+    app.include_router(auth.router)
 
     # Last added = outermost. CORS must be outermost so preflight requests (which carry no
     # Authorization header) are answered before the token check.

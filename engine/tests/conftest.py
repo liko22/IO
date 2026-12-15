@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from rw_engine.api.app import create_app
 from rw_engine.config import Settings
+from tests.frozen_clock import FrozenClock
 from tests.keyring_memory import MemoryKeyring
 from tests.media import MediaFixtures
 
@@ -48,13 +49,18 @@ def settings(tmp_path: Path, token: str) -> Settings:
 
 
 @pytest.fixture
-def client(settings: Settings, token: str) -> TestClient:
-    return TestClient(create_app(settings), headers={"Authorization": f"Bearer {token}"})
+def clock() -> FrozenClock:
+    return FrozenClock()
 
 
 @pytest.fixture
-def anon_client(settings: Settings) -> TestClient:
-    return TestClient(create_app(settings))
+def client(settings: Settings, token: str, clock: FrozenClock) -> TestClient:
+    return TestClient(create_app(settings, clock=clock), headers={"Authorization": f"Bearer {token}"})
+
+
+@pytest.fixture
+def anon_client(settings: Settings, clock: FrozenClock) -> TestClient:
+    return TestClient(create_app(settings, clock=clock))
 
 
 @pytest.fixture(scope="session")

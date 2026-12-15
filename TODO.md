@@ -184,10 +184,18 @@ Argon2id (`argon2-cffi`, sane params, rehash-on-verify when params change). Poli
   - **Shared field-error format:** 422 `VALIDATION_FAILED` with `params.errors = [{field, code, params}]`, listing every broken rule. E3.5/E3.6 reuse it, and `auth/accounts.py` holds the login and display-name rules.
   - `storage/db.py` supports `execution_options(rw_begin="IMMEDIATE")` for atomic check-then-write.
 
-#### [ ] E3.3 Login, sessions, lockout · P0 · deps: E3.1, E4.1
+#### [x] E3.3 Login, sessions, lockout · P0 · deps: E3.1, E4.1
 `POST /auth/login {login, password}` → a session at stage `PASSWORD_OK`, plus `next: "TOTP_SETUP" | "TOTP_VERIFY" | "CHANGE_PASSWORD"`. A session only becomes `FULL` after TOTP succeeds (E4.3). Generic error `AUTH_INVALID_CREDENTIALS` (no user enumeration; constant-ish time even for unknown logins). Lockout after 5 failures: 1 min, then doubling, max 30 min, reset on success. Idle timeout 15 min (sliding), absolute 12 h. `POST /auth/logout`, `GET /auth/me`. Session tokens are stored only as SHA-256 hashes. The client sends the session token in the **`X-RW-Session`** header (set up in E1.2; `Authorization` stays the launch token). The UI wires `POST /auth/logout` into "Wyloguj" (`app/Layout.tsx`).
-- [ ] Tests: wrong password, unknown user (same code), lockout and unlock timing (frozen clock), idle expiry, logout invalidates the session.
-- [ ] A `PASSWORD_OK` session gets 403 on every endpoint except the TOTP/password-change endpoints (test).
+- [x] Tests: wrong password, unknown user (same code), lockout and unlock timing (frozen clock), idle expiry, logout invalidates the session. *(also: the absolute 12 h limit, doubling up to the 30 min cap, a dummy verify for unknown logins, inactive users, rehash on login, nothing secret in logs, 10 parallel failures counted exactly)*
+- [x] A `PASSWORD_OK` session gets 403 on every endpoint except the TOTP/password-change endpoints (test). *(every route with the `X-RW-Session` header in the OpenAPI schema is called with a PASSWORD_OK session; checked that it fails if `FullSession` accepts PASSWORD_OK)*
+- Notes for later tasks:
+  - **Protected routes** use `FullSession` (`api/session_deps.py`); E3.4's `require()` should build on it.
+  - **Public routes** for E3.4's `PUBLIC_ROUTES`: `/health`, `/setup/status`, `/setup/admin`, `/auth/login`.
+  - **E4.2, E4.3 and E3.5** (`POST /auth/password`) use `AnySession` and add their route to `PARTIAL_SESSION_ROUTES`. TOTP failures call `auth.lockout.register_failure`, and a successful TOTP upgrades the session row to `FULL`.
+  - **Logout** is allowed with a PASSWORD_OK session too, so a user can cancel halfway.
+  - **Time** comes from `app.state.clock` (`create_app(settings, clock=...)`); tests use `tests/frozen_clock.py`.
+  - **Trade-off:** `AUTH_LOCKED` (423, `retry_after_s`) reveals that the account exists, because E3.6 must show the remaining time. Unknown and wrong-password logins are otherwise indistinguishable in both code and timing.
+  - **FastAPI 0.168** keeps included routers as lazy internal objects, so route checks must read the OpenAPI schema rather than `app.routes`. This matters for E3.4's introspection test.
 
 #### [ ] E3.4 RBAC · P0 · deps: E3.3
 `Permission` enum and a single matrix (code + `docs/SECURITY.md`). FastAPI dependency `require(Permission.X)`.

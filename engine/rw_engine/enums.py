@@ -26,3 +26,11 @@ class JobStatus(StrEnum):
     DONE = "DONE"
     FAILED = "FAILED"
     CANCELLED = "CANCELLED"
+
+
+class LoginNext(StrEnum):
+    """What the client must do after a correct password (TODO.md E3.3)."""
+
+    CHANGE_PASSWORD = "CHANGE_PASSWORD"  # noqa: S105  # a step name, not a password
+    TOTP_SETUP = "TOTP_SETUP"
+    TOTP_VERIFY = "TOTP_VERIFY"

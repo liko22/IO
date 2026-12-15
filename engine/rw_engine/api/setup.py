@@ -9,10 +9,10 @@ from pydantic import BaseModel, Field, SecretStr
 from sqlalchemy import Engine
 
 from rw_engine.api.deps import db_engine, password_hasher, settings
+from rw_engine.api.schemas import UserOut
 from rw_engine.auth import bootstrap
 from rw_engine.auth.passwords import PasswordHasher
 from rw_engine.config import Settings
-from rw_engine.enums import Role
 
 router = APIRouter(prefix="/setup", tags=["setup"])
 
@@ -26,13 +26,6 @@ class CreateAdminRequest(BaseModel):
     login: str = Field(max_length=256)
     display_name: str = Field(max_length=1024)
     password: SecretStr = Field(max_length=4096)
-
-
-class UserOut(BaseModel):
-    id: int
-    login: str
-    display_name: str
-    role: Role
 
 
 @router.get("/status")
