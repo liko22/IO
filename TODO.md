@@ -133,9 +133,10 @@ Pytest fixtures (session-scoped, cached in `engine/tests/.media-cache/`, gitigno
 - [x] The i18n completeness test exists and passes. *(`i18n/i18n.test.ts`; checked that it fails on a removed key and on a wrong `_few` form. A missing key at render time fails any test via `test-setup.ts`.)*
 - Note: the native dialog is IPC `dialog:open-file {kind, title, filterName}`. The renderer names only a kind (`media`/`image`), and the extensions live in `src/main/dialogs.ts`. Save dialogs come with the tasks that need them (E4.4, E6.4).
 
-#### [ ] E1.2 App shell + routing + API client · P0 · deps: E1.1, E0.4
+#### [x] E1.2 App shell + routing + API client · P0 · deps: E1.1, E0.4
 Layout with a skip link, landmarks (`header`/`nav`/`main`), and navigation: **Import / Zadania**, **Reporterzy**, **Użytkownicy** (ADMIN only), **Moje konto**, **Wyloguj**. Router with an auth guard (unauthenticated → login; role-gated routes → "Brak uprawnień" screen). Typed API client: base URL and token from preload, session token header, maps error codes to i18n, and handles 401 globally by sending the user to the login screen. Placeholder pages for every route.
-- [ ] Playwright: logged-out start lands on the login placeholder; nav items are real links/buttons (reachable by Tab).
+- [x] Playwright: logged-out start lands on the login placeholder; nav items are real links/buttons (reachable by Tab). *(Playwright: logged-out start → `#/login`, no nav, the skip link is first in Tab order and moves focus to `main`. Nav-by-Tab is checked in Vitest with a seeded session (`app/routes.test.tsx`), because the nav needs a login and none exists before E3.3; agreed with the human. The Playwright nav check moves to E3.6.)*
+- Note: react-router 8 (hash router; the renderer runs from file://), TanStack Query, Zustand. The session is **memory only** (a reload logs the user out). The user's session token goes in the **`X-RW-Session`** header, because `Authorization` carries the launch token; the engine CORS allows it. The API client clears the session on any 401.
 
 #### [ ] E1.3 Generated API types · P1 · deps: E1.2, E3.3
 `pnpm gen:api` dumps the engine OpenAPI → `openapi-typescript` → `lib/api/schema.d.ts`. The API client uses these types. A CI check fails if the generated file is stale.
@@ -165,7 +166,7 @@ Argon2id (`argon2-cffi`, sane params, rehash-on-verify when params change). Poli
 - [ ] Test: a second call → 409. Concurrent double-call → exactly one admin (test with threads or a DB constraint).
 
 #### [ ] E3.3 Login, sessions, lockout · P0 · deps: E3.1, E4.1
-`POST /auth/login {login, password}` → a session at stage `PASSWORD_OK`, plus `next: "TOTP_SETUP" | "TOTP_VERIFY" | "CHANGE_PASSWORD"`. A session only becomes `FULL` after TOTP succeeds (E4.3). Generic error `AUTH_INVALID_CREDENTIALS` (no user enumeration; constant-ish time even for unknown logins). Lockout after 5 failures: 1 min, then doubling, max 30 min, reset on success. Idle timeout 15 min (sliding), absolute 12 h. `POST /auth/logout`, `GET /auth/me`. Session tokens are stored only as SHA-256 hashes.
+`POST /auth/login {login, password}` → a session at stage `PASSWORD_OK`, plus `next: "TOTP_SETUP" | "TOTP_VERIFY" | "CHANGE_PASSWORD"`. A session only becomes `FULL` after TOTP succeeds (E4.3). Generic error `AUTH_INVALID_CREDENTIALS` (no user enumeration; constant-ish time even for unknown logins). Lockout after 5 failures: 1 min, then doubling, max 30 min, reset on success. Idle timeout 15 min (sliding), absolute 12 h. `POST /auth/logout`, `GET /auth/me`. Session tokens are stored only as SHA-256 hashes. The client sends the session token in the **`X-RW-Session`** header (set up in E1.2; `Authorization` stays the launch token). The UI wires `POST /auth/logout` into "Wyloguj" (`app/Layout.tsx`).
 - [ ] Tests: wrong password, unknown user (same code), lockout and unlock timing (frozen clock), idle expiry, logout invalidates the session.
 - [ ] A `PASSWORD_OK` session gets 403 on every endpoint except the TOTP/password-change endpoints (test).
 
@@ -193,6 +194,7 @@ ADMIN only: `GET /admin/users`, `POST /admin/users {login, display_name, role, t
 #### [ ] E3.6 UI: first-run wizard, login, users, my account · P0 · deps: E1.2, E3.5, E4.2
 Screens: first-run "Utwórz konto administratora", login, forced password change, users list (Table) with a create dialog, edit role, deactivate, reset, and "Moje konto" (change password). Polish validation messages tied to their fields (`aria-describedby`), and the lockout message shows the remaining time.
 - [ ] Playwright: first run → admin created → TOTP (E4.4) → create an OPERATOR → log out → OPERATOR logs in and **does not** see "Użytkownicy".
+- [ ] Playwright: once logged in, the nav items (Import / Zadania, Reporterzy, Użytkownicy for ADMIN, Moje konto, Wyloguj) are reached in order with Tab. *(moved here from E1.2)*
 
 ### E4 — 2FA TOTP (milestone item 5)
 

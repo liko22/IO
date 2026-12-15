@@ -58,7 +58,10 @@ interface Usage {
 function usages(): Usage[] {
   const found: Usage[] = [];
   for (const [file, src] of Object.entries(SOURCES)) {
-    const fileNs = /useTranslation\(\s*['"]([\w-]+)['"]/.exec(src)?.[1] ?? defaultNS;
+    // `useTranslation('ns')`, `useTranslation(['ns', …])` or `getFixedT(lng, 'ns')`.
+    const fileNs =
+      /(?:useTranslation\(\s*\[?\s*|getFixedT\(\s*[^,()]+,\s*)['"]([\w-]+)['"]/.exec(src)?.[1] ??
+      defaultNS;
     const qualify = (key: string): string => (key.includes(':') ? key : `${fileNs}:${key}`);
     for (const m of src.matchAll(/\bt\(\s*(['"])([^'"]+)\1/g)) {
       found.push({ file, id: qualify(m[2] ?? ''), dynamic: false });

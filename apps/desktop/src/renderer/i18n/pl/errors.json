@@ -1,0 +1,11 @@
+{
+  "AUTH_TOKEN_MISSING": "Brak autoryzacji połączenia z silnikiem przetwarzania. Uruchom aplikację ponownie.",
+  "AUTH_TOKEN_INVALID": "Nieprawidłowa autoryzacja połączenia z silnikiem przetwarzania. Uruchom aplikację ponownie.",
+  "REQUEST_TOO_LARGE": "Żądanie jest zbyt duże.",
+  "REQUEST_INVALID": "Nieprawidłowe dane w żądaniu.",
+  "NOT_FOUND": "Nie znaleziono zasobu.",
+  "INTERNAL_ERROR": "Wystąpił nieoczekiwany błąd silnika przetwarzania.",
+  "NETWORK_ERROR": "Brak połączenia z silnikiem przetwarzania.",
+  "RESPONSE_INVALID": "Silnik przetwarzania zwrócił nieoczekiwaną odpowiedź.",
+  "UNKNOWN_ERROR": "Wystąpił nieznany błąd (kod HTTP {{status}})."
+}

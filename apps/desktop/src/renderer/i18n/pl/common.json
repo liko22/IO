@@ -1,11 +1,5 @@
 {
   "appName": "RW Anonimizator",
-  "placeholder": {
-    "heading": "RW Anonimizator",
-    "description": "Szkielet aplikacji. Kolejne ekrany pojawią się w następnych zadaniach.",
-    "version": "Wersja {{version}}",
-    "engineVersion": "Silnik przetwarzania działa (wersja {{version}})."
-  },
   "engine": {
     "starting": "Uruchamianie silnika przetwarzania…",
     "retry": "Spróbuj ponownie",

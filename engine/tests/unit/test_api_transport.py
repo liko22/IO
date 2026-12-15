@@ -79,3 +79,18 @@ def test_cors_rejects_foreign_origin(anon_client: TestClient) -> None:
         headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "GET"},
     )
     assert "access-control-allow-origin" not in resp.headers
+
+
+def test_cors_allows_the_user_session_header(anon_client: TestClient) -> None:
+    # The launch token uses Authorization; the user session token travels in X-RW-Session.
+    resp = anon_client.options(
+        "/health",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "authorization, x-rw-session",
+        },
+    )
+    assert resp.status_code == 200
+    allowed = resp.headers["access-control-allow-headers"].lower()
+    assert "x-rw-session" in allowed

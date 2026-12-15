@@ -62,6 +62,7 @@ def create_app(settings: Settings) -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
         allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
-        allow_headers=["Authorization", "Content-Type"],
+        # Authorization carries the launch token; X-RW-Session the user's session token (E3.3).
+        allow_headers=["Authorization", "Content-Type", "X-RW-Session"],
     )
     return app

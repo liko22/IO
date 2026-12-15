@@ -4,16 +4,19 @@ import { initReactI18next } from 'react-i18next';
 import { LOCALE } from './format';
 import common from './pl/common.json';
 import components from './pl/components.json';
+import errors from './pl/errors.json';
+import nav from './pl/nav.json';
+import pages from './pl/pages.json';
 
 export { LOCALE } from './format';
 
 export const defaultNS = 'common';
-export const resources = { pl: { common, components } } as const;
+export const resources = { pl: { common, components, errors, nav, pages } } as const;
 export const namespaces = Object.keys(resources.pl) as (keyof (typeof resources)['pl'])[];
 
 /**
  * Keys that were looked up but don't exist ("ns:key"). Only key names are recorded, never
- * interpolated values. Tests assert it stays empty (vitest.setup.ts).
+ * interpolated values. Tests assert it stays empty (src/renderer/test-setup.ts).
  */
 export const missingKeys = new Set<string>();
 

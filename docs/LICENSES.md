@@ -33,6 +33,9 @@ Rows marked **NON-COMMERCIAL** must be replaced before any commercial use (TODO.
 | react-aria-components | 1.23 | Apache-2.0 | accessible UI primitives |
 | i18next, react-i18next | 27.2 / 18.0 | MIT | Polish UI strings |
 | zod | 4.6 | MIT | IPC/API validation |
+| react-router | 8.5 | MIT | hash routing, auth/role guards |
+| @tanstack/react-query | 5.108 | MIT | server state (engine API) |
+| zustand | 5.1 | MIT | client state (in-memory session) |
 | *dev:* electron | 45.7 | MIT | desktop runtime |
 | *dev:* electron-vite, vite, @vitejs/plugin-react | 6.0 / 8.4 / 6.3 | MIT | build |
 | *dev:* typescript | 6.0 | Apache-2.0 | types (pinned to 6.x: typescript-eslint needs the JS compiler API) |
