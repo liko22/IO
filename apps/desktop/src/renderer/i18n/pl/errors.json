@@ -26,5 +26,9 @@
   "AUTH_SESSION_REQUIRED": "Zaloguj się, aby kontynuować.",
   "AUTH_SESSION_INVALID": "Sesja wygasła. Zaloguj się ponownie.",
   "AUTH_SECOND_FACTOR_REQUIRED": "Dokończ logowanie kodem z aplikacji uwierzytelniającej.",
-  "AUTH_FORBIDDEN": "Nie masz uprawnień do tej operacji."
+  "AUTH_FORBIDDEN": "Nie masz uprawnień do tej operacji.",
+  "TOTP_INVALID": "Nieprawidłowy kod. Wpisz aktualny 6-cyfrowy kod z aplikacji uwierzytelniającej.",
+  "TOTP_ALREADY_ENABLED": "Weryfikacja dwuetapowa jest już włączona dla tego konta.",
+  "TOTP_SETUP_REQUIRED": "Najpierw zeskanuj kod QR, aby skonfigurować aplikację uwierzytelniającą.",
+  "PASSWORD_CHANGE_REQUIRED": "Najpierw zmień hasło tymczasowe."
 }

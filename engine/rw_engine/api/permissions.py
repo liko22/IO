@@ -30,7 +30,13 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
 #: Routes that accept a session before TOTP (PASSWORD_OK). E4.2 (TOTP setup), E4.3 (TOTP verify) and
 #: E3.5 (password change) add theirs with `require(..., allow_partial=True)`; a test checks the two
 #: stay in sync. Logout is here so a user can cancel halfway.
-PARTIAL_SESSION_ROUTES: frozenset[tuple[str, str]] = frozenset({("POST", "/auth/logout")})
+PARTIAL_SESSION_ROUTES: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("POST", "/auth/logout"),
+        ("POST", "/auth/totp/setup"),
+        ("POST", "/auth/totp/confirm"),
+    }
+)
 
 
 @cache

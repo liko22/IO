@@ -14,13 +14,15 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.cors import CORSMiddleware
 
 from rw_engine import __version__
-from rw_engine.api import auth, setup
+from rw_engine.api import auth, setup, totp
 from rw_engine.api.middleware import BodySizeLimitMiddleware, TokenAuthMiddleware
 from rw_engine.auth.lockout import LockoutPolicy
 from rw_engine.auth.passwords import PasswordHasher
 from rw_engine.auth.sessions import SessionPolicy
 from rw_engine.clock import Clock, system_clock
 from rw_engine.config import Settings
+from rw_engine.crypto import keys
+from rw_engine.crypto.field import FieldCipher
 from rw_engine.errors import ApiError, ErrorCode, error_body
 from rw_engine.storage import migrate
 from rw_engine.storage.db import open_database
@@ -28,7 +30,7 @@ from rw_engine.storage.db import open_database
 log = logging.getLogger(__name__)
 
 #: Every router the app serves. Register new routers here: the RBAC test walks this list.
-ROUTERS = (setup.router, auth.router)
+ROUTERS = (setup.router, auth.router, totp.router)
 
 
 class HealthResponse(BaseModel):
@@ -66,6 +68,8 @@ def create_app(settings: Settings, *, clock: Clock = system_clock) -> FastAPI:
     app.state.db = db
     app.state.settings = settings
     app.state.password_hasher = PasswordHasher.from_settings(settings)
+    # Field encryption (TOTP secrets, embeddings); key problems are EngineErrors like the DB key's.
+    app.state.field_cipher = FieldCipher.from_secret(keys.field_key_secret(settings))
     app.state.clock = clock
     app.state.session_policy = SessionPolicy.from_settings(settings)
     app.state.lockout_policy = LockoutPolicy.from_settings(settings)

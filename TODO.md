@@ -238,10 +238,19 @@ Screens: first-run "Utwórz konto administratora", login, forced password change
   - Store the secret only through `seal_secret`/`open_secret` (AAD `users.totp_secret:<id>`).
   - The API error codes (`TOTP_INVALID`, …) come with E4.2/E4.3.
 
-#### [ ] E4.2 Enrollment API · P0 · deps: E4.1, E3.3
+#### [x] E4.2 Enrollment API · P0 · deps: E4.1, E3.3
 `POST /auth/totp/setup` (session `PASSWORD_OK`, TOTP not yet enabled) → `{qr_svg, manual_key, uri}`. The QR is rendered **locally** with `segno` as an SVG string; no external service. `POST /auth/totp/confirm {code}` → enables TOTP, returns **10 one-time recovery codes** (shown once, stored as hashes), and upgrades the session to `FULL`. Re-running setup before confirmation rotates the secret.
-- [ ] Test: decoding the generated QR (e.g. `zxing-cpp` or `pyzbar` in tests only) yields the exact URI.
-- [ ] Test: confirming with a valid code enables TOTP. An invalid code doesn't, and keeps the pending secret.
+- [x] Test: decoding the generated QR (e.g. `zxing-cpp` or `pyzbar` in tests only) yields the exact URI. *(the SVG string the API returns is rasterized by `tests/qr_raster.py` and decoded with zxing-cpp, a dev-only dependency; checked that it fails when the QR encodes different text)*
+- [x] Test: confirming with a valid code enables TOTP. An invalid code doesn't, and keeps the pending secret. *(also: rotation on a repeated setup, the session upgraded to FULL with the same token, only hashes of the 10 recovery codes stored, setup and confirm refused after enabling, password change first, nothing secret in logs)*
+- Notes for E4.3:
+  - Recovery codes: look up `recovery_codes.hash_code(typed)` for this user where `used_at` is NULL, then set `used_at`.
+  - TOTP failures at login call `lockout.register_failure`.
+  - Use `totp.verify(..., last_step=user.totp_last_step)`, store the returned step, and upgrade the session like `enrollment.confirm` does.
+- Notes for E4.4:
+  - `qr_svg` is an inline SVG with a viewBox and no size; add `role="img"` and a Polish `aria-label`.
+  - Group `manual_key` (32 characters) into 4-character blocks in the UI.
+  - Recovery codes are returned once by `/auth/totp/confirm`.
+- Change: recovery codes are hashed with SHA-256, not Argon2 (60 random bits; see SECURITY.md). DB_SCHEMA.md was corrected.
 
 #### [ ] E4.3 Verify at login · P0 · deps: E4.2
 `POST /auth/totp/verify {code}` or `{recovery_code}` upgrades the session to `FULL`. A used recovery code is burned. TOTP failures count toward the lockout (E3.3). TOTP is mandatory for every role; there's no way to skip it.

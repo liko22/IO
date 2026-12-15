@@ -35,6 +35,19 @@ only hides what a user can't do.
   - Deactivating a user ends their sessions.
 - **TOTP:** RFC 6238 SHA-1, 6 digits, 30 s step, ±1 step. Every code is single-use
   (`totp_last_step`). The secret is stored AES-256-GCM encrypted and bound to the user row (E4.1).
+- **Enrollment (E4.2):**
+  - `POST /auth/totp/setup` creates a new pending secret every time it is called. The QR is
+    rendered locally with segno; no web service is involved.
+  - Setup is refused while a password change is pending, and once TOTP is on.
+  - `POST /auth/totp/confirm` enables TOTP and burns the code's time step. It issues 10 recovery
+    codes and upgrades the same session to FULL, all in one transaction.
+  - Wrong codes during enrollment don't count toward lockout: the user knows the secret they just
+    set up, so there is nothing to guess.
+- **Recovery codes:**
+  - 12 Crockford base32 characters (60 random bits), shown once as `XXXX-XXXX-XXXX`.
+  - Only a SHA-256 of the normalized code is stored. With 60 random bits a dictionary attack is
+    impossible, so Argon2 would add nothing. A fast hash keeps the login check to one indexed
+    lookup instead of up to 10 Argon2 verifications.
 
 ## Roles and permissions (E3.4)
 
@@ -66,8 +79,8 @@ permission like everything else.
 **Public routes** need the launch token but no session: `GET /health`, `GET /setup/status`,
 `POST /setup/admin` (only while no user exists), and `POST /auth/login`.
 
-**Routes that accept a PASSWORD_OK session**, i.e. before TOTP: logout for now; later TOTP setup,
-TOTP verify and password change. Every other session route answers 403
+**Routes that accept a PASSWORD_OK session**, i.e. before TOTP: logout, `POST /auth/totp/setup`,
+`POST /auth/totp/confirm`; later TOTP verify and password change. Every other session route answers 403
 `AUTH_SECOND_FACTOR_REQUIRED` for such a session.
 
 **Order of checks:** launch token (401) → session present and valid (401) → session stage (403

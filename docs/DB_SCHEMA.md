@@ -19,8 +19,8 @@ keeps the two in step.
 - **Enums:** stored as their string values and guarded by `CHECK` constraints.
 - **Secrets:**
   - Never stored in plain text.
-  - `*_hash` columns hold one-way hashes: Argon2id for passwords and recovery codes, SHA-256 for
-    session tokens.
+  - `*_hash` columns hold one-way hashes: Argon2id for passwords. SHA-256 for session tokens and
+    recovery codes. Both are 60+ random bits, so a slow hash would add nothing; see SECURITY.md.
   - `*_enc` columns hold AES-256-GCM blobs from
     [crypto/field.py](../engine/rw_engine/crypto/field.py): `0x01 ‖ nonce(12) ‖ ciphertext ‖ tag`.
     The associated data must be `"<table>.<column>:<row id>"`, so a value moved to another row or
@@ -35,7 +35,7 @@ keeps the two in step.
 | Table | Purpose | Notable columns |
 |---|---|---|
 | `users` | accounts with a role (D8) | `login` (**PII**; unique, lowercase ASCII `a-z0-9._-`, 3–64 chars, case-insensitive; *assumed, confirm*), `display_name` (**PII**), `password_hash` (Argon2id), `role` ∈ ADMIN/EDITOR/OPERATOR, `totp_secret_enc` (encrypted), `totp_last_step` (replay guard), `failed_attempts` / `locked_until` (lockout) |
-| `recovery_codes` | one-time 2FA recovery codes | `code_hash` (hash only), `used_at` (set when burned) |
+| `recovery_codes` | one-time 2FA recovery codes (10 per enrollment, replaced on re-enrollment) | `code_hash` (SHA-256 of the normalized code), `used_at` (set when burned) |
 | `sessions` | login sessions | `token_hash` = SHA-256 of the token (PK; the token itself is never stored), `stage` ∈ PASSWORD_OK/FULL, `last_seen_at` (idle timeout), `expires_at` (absolute) |
 | `reporters` | people excluded from blurring | `display_name` (**PII**) |
 | `reporter_embeddings` | face embeddings of a reporter; **the photo itself is not stored** | `vector_enc` (encrypted 512-d ArcFace vector), `model_id`, `quality` |

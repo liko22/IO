@@ -26,11 +26,13 @@ Rows marked **NON-COMMERCIAL** must be replaced before any commercial use (TODO.
 | alembic | 1.20 | MIT | schema migrations |
 | argon2-cffi | 25.1 | MIT | Argon2id password hashing |
 | pyotp | 2.12 | MIT | TOTP code generation (RFC 6238); matching and replay protection are our own |
+| segno | 1.6 | BSD-3-Clause | QR code rendering (SVG), locally |
 | keyring | 25.7 | MIT | DB/field keys in Windows Credential Manager |
 | cryptography | 51.0 | Apache-2.0 OR BSD-3-Clause | AES-256-GCM field encryption, HKDF |
 | numpy | 2.5 | BSD-3-Clause | arrays (frames, audio) |
 | av (PyAV) | 19.1 | BSD-3-Clause (bindings) | FFmpeg 9.1 bindings. ⚠ **The wheel's bundled FFmpeg build includes libx264 and libx265 (GPL-2.0+)**, so the shipped binary is GPL as a whole. This applies whichever encoder is called; avoiding it needs a custom LGPL build. Open decision: TODO.md Q4. |
 | *dev:* pytest, pytest-timeout, hypothesis, httpx2, ruff, mypy | see `uv.lock` | MIT / MPL-2.0 (hypothesis) / BSD-3 (httpx2) | tests, lint, types |
+| *dev:* zxing-cpp | 3.2 | Apache-2.0 | decodes the generated QR in tests (E4.2) |
 
 ## Desktop (Node) — direct dependencies
 
