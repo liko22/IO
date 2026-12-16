@@ -1,10 +1,4 @@
 {
-  "login": {
-    "title": "Logowanie",
-    "body": "Formularz logowania zostanie dodany w kolejnej wersji.",
-    "version": "Wersja {{version}}",
-    "engineVersion": "Silnik przetwarzania działa (wersja {{version}})."
-  },
   "jobs": {
     "title": "Import / Zadania",
     "body": "Tu pojawi się import plików i lista zadań."
@@ -12,14 +6,6 @@
   "reporters": {
     "title": "Reporterzy",
     "body": "Tu pojawi się rejestr reporterów."
-  },
-  "users": {
-    "title": "Użytkownicy",
-    "body": "Tu pojawi się zarządzanie użytkownikami."
-  },
-  "account": {
-    "title": "Moje konto",
-    "body": "Tu pojawi się zmiana hasła i ustawienia konta."
   },
   "forbidden": {
     "title": "Brak uprawnień",

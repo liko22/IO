@@ -1,0 +1,13 @@
+{
+  "_about": "Face boxes for the NASA portraits (TODO.md E7.1), as [x1, y1, x2, y2] in image pixels. Labelled by eye by the agent on 16.12.2026 BEFORE any detector existed, so they are independent of it. Convention: hairline/upper forehead to the bottom of the chin, cheek to cheek (ears excluded). Spot-check pending (needs human): run `uv run python -m tests.label_preview` and look at the drawn boxes.",
+  "faces": {
+    "aldrin_1.jpg": [478, 262, 650, 495],
+    "aldrin_2.jpg": [238, 232, 560, 665],
+    "armstrong_1.jpg": [500, 225, 682, 450],
+    "armstrong_2.jpg": [362, 240, 615, 575],
+    "glenn_1.jpg": [385, 230, 585, 470],
+    "jemison_1.jpg": [460, 185, 652, 400],
+    "ride_1.jpg": [365, 300, 630, 570],
+    "ride_2.jpg": [300, 290, 605, 610]
+  }
+}

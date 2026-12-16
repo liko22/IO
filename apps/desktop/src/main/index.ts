@@ -1,17 +1,29 @@
+import { writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { app, BrowserWindow, dialog, ipcMain, session, type IpcMainInvokeEvent } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  session,
+  type IpcMainInvokeEvent,
+} from 'electron';
 
 import {
   AppInfoSchema,
+  ClipboardWriteSchema,
   IpcChannel,
   OpenFileRequestSchema,
+  SaveTextRequestSchema,
   type AppInfo,
   type EngineStatus,
   type OpenFileResult,
+  type SaveTextResult,
 } from '../shared/ipc';
-import { buildOpenDialogOptions } from './dialogs';
+import { buildOpenDialogOptions, buildSaveDialogOptions } from './dialogs';
 import { EngineSupervisor } from './engine';
 import { installNavigationGuards, isAppUrl, secureWebPreferences } from './security';
 
@@ -67,6 +79,26 @@ function registerIpc(): void {
       return result.canceled || path === undefined ? null : { path };
     },
   );
+  ipcMain.handle(
+    IpcChannel.dialogSaveText,
+    async (event, payload: unknown): Promise<SaveTextResult> => {
+      assertTrustedSender(event);
+      const request = SaveTextRequestSchema.parse(payload);
+      const options = buildSaveDialogOptions(request);
+      const win = BrowserWindow.fromWebContents(event.sender);
+      const result = win
+        ? await dialog.showSaveDialog(win, options)
+        : await dialog.showSaveDialog(options);
+      if (result.canceled || !result.filePath) return null;
+      // Only to the path the user just picked in the native dialog (AGENTS.md §6.5).
+      await writeFile(result.filePath, request.content, { encoding: 'utf8' });
+      return { path: result.filePath };
+    },
+  );
+  ipcMain.handle(IpcChannel.clipboardWriteText, async (event, payload: unknown): Promise<void> => {
+    assertTrustedSender(event);
+    await clipboard.writeText(ClipboardWriteSchema.parse(payload).text);
+  });
   supervisor.on('status', (status) => {
     for (const win of BrowserWindow.getAllWindows()) {
       win.webContents.send(IpcChannel.engineStatusChanged, status);

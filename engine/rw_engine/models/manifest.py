@@ -15,6 +15,10 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
+from rw_engine.config import REPO_ROOT, Settings
+
+DEFAULT_MANIFEST = REPO_ROOT / "models" / "manifest.yaml"
+
 Sha256 = str
 
 
@@ -135,6 +139,11 @@ class ModelIntegrityError(RuntimeError):
 
 class ModelStore:
     """Resolves model files for runtime use, verifying each file's hash once per process."""
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> ModelStore:
+        """The repo's `models/manifest.yaml` and the configured model dir (`RW_MODEL_DIR`)."""
+        return cls(Manifest.load(DEFAULT_MANIFEST), settings.model_dir)
 
     def __init__(self, manifest: Manifest, model_dir: Path) -> None:
         self._expected = {path: sha for m in manifest.models for path, sha in m.outputs().items()}

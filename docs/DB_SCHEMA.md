@@ -1,4 +1,4 @@
-# Database schema (v1)
+# Database schema (v1 + 0002)
 
 The engine stores everything in one **SQLCipher** database, `<data dir>/rw.db`. The data dir
 defaults to `%LOCALAPPDATA%\RWAnonimizator` (`RW_DATA_DIR`).
@@ -39,7 +39,7 @@ keeps the two in step.
 | `sessions` | login sessions | `token_hash` = SHA-256 of the token (PK; the token itself is never stored), `stage` ∈ PASSWORD_OK/FULL, `last_seen_at` (idle timeout), `expires_at` (absolute) |
 | `reporters` | people excluded from blurring | `display_name` (**PII**) |
 | `reporter_embeddings` | face embeddings of a reporter; **the photo itself is not stored** | `vector_enc` (encrypted 512-d ArcFace vector), `model_id`, `quality` |
-| `jobs` | processing jobs | `source_path` (**may contain PII** in the file name), `status` ∈ QUEUED/RUNNING/DONE/FAILED/CANCELLED, `settings_json`, `error_code`, `progress` ∈ [0, 1], `stats_json` (counts only, never transcripts) |
+| `jobs` | processing jobs | `source_path` (**may contain PII** in the file name), `status` ∈ QUEUED/RUNNING/DONE/FAILED/CANCELLED, `settings_json`, `error_code`, `progress` ∈ [0, 1] (whole job), `stage` ∈ PROBE/ANALYZE_VIDEO/ANALYZE_AUDIO/RENDER (E6.3), `stats_json` (counts and warning codes only, never transcripts), `output_path` (finished output waiting for export under `<data dir>/outputs`, NULL once exported or deleted), `exported_at` |
 
 Deleting a user cascades to their `sessions` and `recovery_codes`. `reporters.created_by` and
 `jobs.created_by` are `RESTRICT`: users are deactivated, never deleted, once they own data.
@@ -101,6 +101,7 @@ erDiagram
         int created_by FK
         text source_path
         string status
+        string stage
         text settings_json
         string error_code
         float progress "0..1"
@@ -109,6 +110,8 @@ erDiagram
         bigint updated_at
         bigint started_at
         bigint finished_at
+        text output_path
+        bigint exported_at
     }
 ```
 

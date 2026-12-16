@@ -1,0 +1,10 @@
+{
+  "title": "Moje konto",
+  "details": "Dane konta",
+  "login": "Login",
+  "displayName": "Imię i nazwisko",
+  "role": "Rola",
+  "changePassword": "Zmiana hasła",
+  "submit": "Zmień hasło",
+  "changed": "Hasło zostało zmienione. Pozostałe sesje tego konta zostały zakończone."
+}

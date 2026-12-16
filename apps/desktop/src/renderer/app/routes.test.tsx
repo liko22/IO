@@ -1,22 +1,13 @@
 // @vitest-environment jsdom
-import { act, render, screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from 'react-router';
-import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, expect, it } from 'vitest';
 
-import type { EngineStatus } from '../../shared/ipc';
-import { useSession, type Role } from '../features/auth/session';
+import { useSession } from '../features/auth/session';
 import { initI18n } from '../i18n';
-import { App } from './App';
-import { routes } from './routes';
+import { fakeEngine, json, loginAs, pendingLogin, renderAt } from '../testing/fakeEngine';
 
-const READY: EngineStatus = {
-  state: 'ready',
-  baseUrl: 'http://127.0.0.1:5555',
-  token: 't'.repeat(43),
-  pid: 42,
-};
-const fetchMock = vi.fn<typeof fetch>();
+let engine: ReturnType<typeof fakeEngine>;
 
 beforeAll(async () => {
   await initI18n();
@@ -24,49 +15,67 @@ beforeAll(async () => {
 
 beforeEach(() => {
   useSession.setState({ session: null });
-  fetchMock.mockReset();
-  fetchMock.mockImplementation(() =>
-    Promise.resolve(
-      new Response(JSON.stringify({ status: 'ok', version: '0.1.0' }), { status: 200 }),
-    ),
-  );
-  vi.stubGlobal('fetch', fetchMock);
-  Object.defineProperty(window, 'rw', {
-    configurable: true,
-    value: {
-      appInfo: vi.fn().mockResolvedValue({ version: '1.2.3', platform: 'win32' }),
-      engine: {
-        status: vi.fn().mockResolvedValue(READY),
-        onStatus: () => () => undefined,
-        retry: vi.fn(),
-      },
-    },
-  });
+  engine = fakeEngine();
 });
 
-function login(role: Role): void {
-  useSession.setState({
-    session: { token: 's'.repeat(43), user: { login: 'jan', displayName: 'Jan Nowak', role } },
-  });
-}
-
-async function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  await screen.findByRole('main');
-  return router;
-}
-
-it('logged out: any route lands on the login placeholder, with no navigation', async () => {
+it('logged out: any route lands on the login screen, with no navigation', async () => {
   const router = await renderAt('/reporters');
   expect(await screen.findByRole('heading', { level: 1, name: 'Logowanie' })).toBeInTheDocument();
   expect(router.state.location.pathname).toBe('/login');
   expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
-  expect(await screen.findByText('Silnik przetwarzania działa (wersja 0.1.0).')).toBeVisible();
+  const footer = screen.getByRole('contentinfo');
+  expect(
+    await within(footer).findByText('Silnik przetwarzania działa (wersja 0.1.0).'),
+  ).toBeVisible();
+  expect(await within(footer).findByText('Wersja 1.2.3')).toBeVisible();
+});
+
+it('first run (no users yet): the login screen hands over to "Utwórz konto administratora"', async () => {
+  engine = fakeEngine({ 'GET /setup/status': () => json({ needs_admin: true }) });
+  const router = await renderAt('/');
+  expect(
+    await screen.findByRole('heading', { level: 1, name: 'Utwórz konto administratora' }),
+  ).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe('/setup');
+});
+
+it('once an admin exists, /setup goes to the login screen', async () => {
+  const router = await renderAt('/setup');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Logowanie' })).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe('/login');
+});
+
+it('a login halfway through (PASSWORD_OK) is held at its step, never in the app', async () => {
+  pendingLogin('CHANGE_PASSWORD');
+  const router = await renderAt('/jobs');
+  expect(
+    await screen.findByRole('heading', { level: 1, name: 'Zmień hasło tymczasowe' }),
+  ).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe('/login/password');
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+});
+
+it('a step route that is not the pending one redirects to the right step', async () => {
+  pendingLogin('TOTP_VERIFY');
+  const router = await renderAt('/login/password');
+  expect(
+    await screen.findByRole('heading', { level: 1, name: 'Weryfikacja dwuetapowa' }),
+  ).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe('/login/totp-verify');
+});
+
+it('"Anuluj logowanie" ends the pending session in the engine and returns to login', async () => {
+  pendingLogin('TOTP_SETUP');
+  const router = await renderAt('/login/totp-setup');
+  await userEvent.click(await screen.findByRole('button', { name: 'Anuluj logowanie' }));
+  expect(await screen.findByRole('heading', { name: 'Logowanie' })).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe('/login');
+  expect(useSession.getState().session).toBeNull();
+  expect(engine.requests.some((r) => r.method === 'POST' && r.path === '/auth/logout')).toBe(true);
 });
 
 it('OPERATOR: no "Użytkownicy" link, and the route shows "Brak uprawnień"', async () => {
-  login('OPERATOR');
+  loginAs('OPERATOR');
   await renderAt('/users');
   expect(await screen.findByRole('heading', { name: 'Brak uprawnień' })).toBeInTheDocument();
   const nav = screen.getByRole('navigation', { name: 'Nawigacja główna' });
@@ -75,7 +84,8 @@ it('OPERATOR: no "Użytkownicy" link, and the route shows "Brak uprawnień"', as
 });
 
 it('ADMIN: sees "Użytkownicy", and the active link is marked as the current page', async () => {
-  login('ADMIN');
+  engine = fakeEngine({ 'GET /admin/users': () => json([]) });
+  loginAs('ADMIN');
   await renderAt('/users');
   expect(await screen.findByRole('heading', { name: 'Użytkownicy' })).toBeInTheDocument();
   const nav = screen.getByRole('navigation');
@@ -87,7 +97,7 @@ it('ADMIN: sees "Użytkownicy", and the active link is marked as the current pag
 });
 
 it('Tab order: skip link → nav links → Wyloguj; links navigate; the skip link focuses main', async () => {
-  login('ADMIN');
+  loginAs('ADMIN');
   const router = await renderAt('/');
   expect(await screen.findByRole('heading', { name: 'Import / Zadania' })).toBeInTheDocument();
 
@@ -114,17 +124,19 @@ it('Tab order: skip link → nav links → Wyloguj; links navigate; the skip lin
   expect(router.state.location.pathname).toBe('/reporters');
 });
 
-it('Wyloguj clears the session and returns to login', async () => {
-  login('EDITOR');
+it('Wyloguj ends the session in the engine, clears it and returns to login', async () => {
+  loginAs('EDITOR');
   const router = await renderAt('/account');
   await userEvent.click(await screen.findByRole('button', { name: 'Wyloguj' }));
   expect(await screen.findByRole('heading', { name: 'Logowanie' })).toBeInTheDocument();
   expect(useSession.getState().session).toBeNull();
   expect(router.state.location.pathname).toBe('/login');
+  const logout = engine.requests.find((r) => r.path === '/auth/logout');
+  expect(logout?.session).toBe('s'.repeat(43));
 });
 
 it('losing the session on a protected page (e.g. after a 401) sends the user to login', async () => {
-  login('EDITOR');
+  loginAs('EDITOR');
   const router = await renderAt('/jobs');
   expect(await screen.findByRole('heading', { name: 'Import / Zadania' })).toBeInTheDocument();
   act(() => {

@@ -81,6 +81,25 @@ only hides what a user can't do.
   - The new password must follow the policy and differ from the current one.
   - On success all other sessions of the user end.
 
+## Desktop client (E3.6, E4.4)
+
+- **The session lives in memory only** (Zustand, never persisted), together with its stage.
+  - The app opens only for a FULL session. A login that has passed only the password is held on
+    its step screen: password change, TOTP setup or TOTP code.
+  - "Wyloguj" and "Anuluj logowanie" end the session in the engine (`POST /auth/logout`).
+  - Any 401 drops the session in the client.
+- **The TOTP QR** is shown as an `<img>` with a `data:` URL, so the engine's SVG markup is never
+  inserted into the DOM. An SVG loaded as an image can't run script.
+- **Recovery codes** exist only in the enrollment screen's component state.
+  - The user must tick "Zapisałem kody" before the app opens.
+  - "Kopiuj" and "Zapisz do pliku…" go through two IPC calls in the Electron main process:
+    - `clipboard:write-text` (≤ 4 KB). The renderer has no clipboard permission: every permission
+      check is denied.
+    - `dialog:save-text`. The renderer sends a file kind, a bare suggested name and ≤ 4 KB of
+      text. Main fixes the extension (`.txt`), shows the native save dialog and writes only to
+      the path the user picked.
+  - Both IPC payloads are strict zod schemas, and the sender frame is checked.
+
 ## Roles and permissions (E3.4)
 
 Three roles (D8). Every route except the public ones declares exactly one permission with
@@ -117,6 +136,68 @@ permission like everything else.
 
 **Order of checks:** launch token (401) → session present and valid (401) → session stage (403
 `AUTH_SECOND_FACTOR_REQUIRED`) → permission (403 `AUTH_FORBIDDEN`).
+
+## Source files (E5.3)
+
+- `POST /media/probe` and `POST /jobs` need `jobs.create`.
+- **The path is never trusted.** `POST /jobs` resolves, probes and validates the file again, even
+  after the UI has probed it (`engine/rw_engine/media/intake.py`):
+  - the path must be absolute;
+  - symlinks and junctions are resolved;
+  - the result must be an existing regular file.
+  Directories, missing files and malformed paths each get their own code.
+- **Network (UNC) paths are allowed** (decided 16.12.2026). Reading a share keeps the data within
+  the user's own network, and nothing is sent anywhere.
+- **The file is opened read-only.** No copy is made (D13).
+- **File names can contain personal data**, so the path:
+  - never appears in an error or a log;
+  - is stored only as `jobs.source_path`, in the SQLCipher database, after symlinks are resolved;
+  - appears in responses only as the bare file name (`source_name`, E6.3), and only to users who
+    may see that job. The folder is never sent.
+
+## Jobs, events and export (E6.3)
+
+- **Who sees and controls a job:**
+  - A user sees their own jobs. `jobs.view_all` (ADMIN, EDITOR) sees every job.
+  - A job you may not see answers 404 `JOB_NOT_FOUND`, exactly like one that doesn't exist.
+  - **Cancel** needs `jobs.create`, and the job must be your own or you must have `jobs.view_all`.
+  - **Export** needs `jobs.export` (ADMIN, EDITOR).
+- **Live events (`WS /ws/events`).** Browsers can't put headers on a WebSocket, so both tokens
+  travel as subprotocols: `rw.v1`, `rw.bearer.<launch token>`, `rw.session.<session token>`.
+  - The server answers only `rw.v1`, never echoing a token, so tokens stay out of URLs, logs and
+    devtools.
+  - The middleware accepts the subprotocol bearer **only for WebSocket upgrades**. HTTP requests
+    still need `Authorization`.
+  - The session must be FULL and its role must have `jobs.view_own`. Before each event the session
+    is checked again *without* sliding its idle window, so an open progress view can't keep an
+    idle session alive. An expired or revoked session closes the socket (4401).
+  - Each client receives only the jobs it may see.
+  - A test fails if a new WebSocket route appears without being reviewed.
+- **Pending outputs** live in `<data dir>/outputs/job-<id>.<ext>` until exported (user,
+  16.12.2026).
+  - They are already anonymized, and the file name holds only the job id.
+  - Outputs of failed or cancelled jobs are deleted, and so are leftovers at startup.
+  - Expiry of never-exported outputs is backlog.
+- **Export target** (re-checked by the engine; the save dialog is not trusted):
+  - an absolute path in an existing folder, with the output's extension;
+  - **never the source file**, compared after resolving links and case, so the original can't be
+    destroyed, and never the pending output itself;
+  - overwriting any other file is allowed, because the save dialog already asked.
+- **The copy is atomic:** `.part` next to the target, `fsync`, then rename. Only after it
+  succeeds is the pending output deleted.
+
+## Faces in video: fail closed (E7.4)
+
+- **Detection and masking:**
+  - Faces are detected on every 2nd frame.
+  - Between detections, masks are interpolated.
+  - Each mask is held 0.5 s before a face's first detection and 0.5 s after its last.
+  - Mask boxes are larger than the face: 25 % of the width on each side, 40 % of the height above, 25 % below.
+- **A failed detection blurs whole frames** (user, 16.12.2026). If the detector raises or returns implausible output for a frame, that frame is blurred whole, and so is every frame up to the next detection on either side. Each failed detection is counted (`stats.fail_closed.video_frames`) and shown to the user.
+- **The blur destroys identity:** a mosaic of at most 12 px, then a Gaussian blur with σ ≥ 0.15 × the mask width, then noise. Tests check that after the blur:
+  - the detector finds no face;
+  - ArcFace similarity to the original is below 0.25 (measured: at most 0.05).
+- **Missing models:** if the face models are missing or corrupt, the job fails with `MODELS_MISSING` and writes no output. The engine never falls back to "no blur".
 
 ## Data at rest
 

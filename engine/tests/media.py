@@ -16,6 +16,8 @@ import av
 import numpy as np
 
 GENERATOR_VERSION = "1"
+VFR_TIME_BASE = fractions.Fraction(1, 1000)
+VFR_STEPS_MS = (66, 33)
 CACHE_ROOT = Path(__file__).parent / ".media-cache" / GENERATOR_VERSION
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
@@ -31,6 +33,8 @@ class ClipSpec:
     audio_codec: str | None
     sample_rate: int = 48_000
     channels: int = 2
+    rotation_deg: int = 0  # display rotation (counter-clockwise), like a phone held upright
+    vfr: bool = False  # alternate 33/66 ms frame steps instead of a constant rate
 
 
 def has_encoder(name: str) -> bool:
@@ -70,6 +74,10 @@ def _add_video(out: av.container.OutputContainer, spec: ClipSpec) -> av.VideoStr
     assert isinstance(stream, av.VideoStream)
     ctx = stream.codec_context
     ctx.width, ctx.height, ctx.pix_fmt = spec.width, spec.height, "yuv420p"
+    if spec.rotation_deg:
+        stream.set_display_rotation(spec.rotation_deg)
+    if spec.vfr:
+        ctx.time_base = VFR_TIME_BASE
     if spec.video_codec == "libx264":
         ctx.options = {"preset": "ultrafast"}
     elif spec.video_codec == "libx265":
@@ -86,8 +94,13 @@ def _add_audio(out: av.container.OutputContainer, spec: ClipSpec) -> av.AudioStr
 
 
 def _encode_video(out: av.container.OutputContainer, stream: av.VideoStream, spec: ClipSpec) -> None:
-    for arr in _video_frames(spec):
-        for packet in stream.encode(av.VideoFrame.from_ndarray(arr, format="rgb24")):
+    pts = 0
+    for i, arr in enumerate(_video_frames(spec)):
+        frame = av.VideoFrame.from_ndarray(arr, format="rgb24")
+        if spec.vfr:
+            frame.pts, frame.time_base = pts, VFR_TIME_BASE
+            pts += VFR_STEPS_MS[i % len(VFR_STEPS_MS)]
+        for packet in stream.encode(frame):
             out.mux(packet)
     for packet in stream.encode():
         out.mux(packet)
@@ -136,6 +149,9 @@ VALID_CLIPS: dict[str, ClipSpec] = {
     "h264_1080p_pcm.mov": ClipSpec("mov", "libx264", 1920, 1080, 30, 3.0, "pcm_s16le"),
     "hevc_720p.mp4": ClipSpec("mp4", "libx265", 1280, 720, 25, 3.0, "aac"),
     "tone_44k.mp3": ClipSpec("mp3", None, 0, 0, 0, 3.0, "libmp3lame", sample_rate=44_100),
+    # Added in E5.1 (new names only, so GENERATOR_VERSION stays): a phone held upright, and VFR.
+    "h264_720p_rot90.mp4": ClipSpec("mp4", "libx264", 1280, 720, 25, 2.0, "aac", rotation_deg=90),
+    "h264_vfr.mp4": ClipSpec("mp4", "libx264", 1280, 720, 20, 2.0, None, vfr=True),
 }
 INVALID_CLIPS: dict[str, ClipSpec] = {
     "h264_480p.mp4": ClipSpec("mp4", "libx264", 640, 480, 25, 2.0, "aac"),
@@ -158,6 +174,8 @@ RAW_FILES: dict[str, Callable[[Path], Path]] = {
     "empty.mp4": _raw(b""),
     "text_as.mp4": _raw(b"To nie jest plik wideo, tylko tekst.\n"),
     "no_streams.mp4": _raw(_FTYP_ONLY),
+    # Opens fine (FFmpeg detects SRT by content) but has only a subtitle stream: no audio/video.
+    "subtitles_only.mp4": _raw(b"1\n00:00:00,000 --> 00:00:01,000\nTo tylko napisy.\n\n"),
 }
 
 

@@ -9,8 +9,11 @@ dependencies = [
     "av>=14",
     "cryptography>=51.0.1",
     "fastapi>=0.115",
+    "faster-whisper>=1.2.1",
     "keyring>=25.7.0",
     "numpy>=2",
+    "onnxruntime>=1.32.0",
+    "opencv-python-headless>=5.1.0.95",
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
     "pyotp>=2.12.5",
@@ -25,6 +28,7 @@ dependencies = [
 rw-engine = "rw_engine.cli:main"
 rw-models = "rw_engine.models.fetch:main"
 rw-db = "rw_engine.storage.dev_cli:main"
+rw-openapi = "rw_engine.api.openapi_dump:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -57,6 +61,10 @@ files = ["rw_engine", "tests", "scripts"]
 
 [[tool.mypy.overrides]]
 module = ["sqlcipher3", "sqlcipher3.*"]  # ships no type information
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["onnxruntime", "onnxruntime.*"]  # ships no type information (used behind OnnxSession)
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

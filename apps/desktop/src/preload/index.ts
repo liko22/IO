@@ -2,10 +2,13 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 
 import {
   AppInfoSchema,
+  ClipboardWriteSchema,
   EngineStatusSchema,
   IpcChannel,
   OpenFileRequestSchema,
   OpenFileResultSchema,
+  SaveTextRequestSchema,
+  SaveTextResultSchema,
   type EngineStatus,
   type RwApi,
 } from '../shared/ipc';
@@ -38,6 +41,17 @@ const api: RwApi = {
       return OpenFileResultSchema.parse(
         await ipcRenderer.invoke(IpcChannel.dialogOpenFile, payload),
       );
+    },
+    async saveText(request) {
+      const payload = SaveTextRequestSchema.parse(request);
+      return SaveTextResultSchema.parse(
+        await ipcRenderer.invoke(IpcChannel.dialogSaveText, payload),
+      );
+    },
+  },
+  clipboard: {
+    async writeText(request) {
+      await ipcRenderer.invoke(IpcChannel.clipboardWriteText, ClipboardWriteSchema.parse(request));
     },
   },
 };

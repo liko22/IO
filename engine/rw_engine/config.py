@@ -56,6 +56,45 @@ class Settings(BaseSettings):
     lockout_threshold: int = Field(default=5, ge=1)
     lockout_base_s: int = Field(default=60, ge=1)
     lockout_max_s: int = Field(default=30 * 60, ge=1)
+    # Job progress (TODO.md E6.3): written to the DB and pushed over /ws/events at most this often
+    # (and at every stage change). 500 ms keeps a progress bar smooth without a write per frame.
+    progress_interval_ms: int = Field(default=500, ge=0)
+    # Face detection (TODO.md E7.1, D9): SCRFD det_10g. 640 is the model's training input size.
+    # Frames above 1080p are first downscaled to this longest side (4K tiling is backlog B14).
+    face_det_input: int = Field(default=640, ge=160, le=1920, multiple_of=32)
+    face_det_max_side: int = Field(default=1920, ge=640)
+    # Recall over precision (AGENTS.md §6.3): InsightFace's default is 0.5; 0.35 keeps more
+    # profile, small and blurred faces. Never raise it to make a test pass.
+    face_score_threshold: float = Field(default=0.35, gt=0, lt=1)
+    # NMS IoU from InsightFace's SCRFD reference implementation.
+    face_nms_iou: float = Field(default=0.4, gt=0, lt=1)
+    # ONNX Runtime intra-op threads; 0 lets ORT use all physical cores (CPU only, D9).
+    onnx_intra_op_threads: int = Field(default=0, ge=0, le=64)
+    # Tracking and mask timing (TODO.md E7.2). Detect on every n-th frame (≈200 ms per detection on
+    # CPU); boxes in between are interpolated. Masks are held this long after a face's last
+    # detection (no "blinking") and before its first one (user, 16.12: no frame before the first
+    # detection may leak).
+    face_detect_every_n: int = Field(default=2, ge=1, le=10)
+    face_track_persistence_ms: int = Field(default=500, ge=0)
+    face_track_preroll_ms: int = Field(default=500, ge=0)
+    # Mask box growth around SCRFD's tight face box (user, 16.12): 25 % of the width on each side,
+    # 40 % of the height above (hair, forehead) and 25 % below (chin, neck).
+    face_expand_side: float = Field(default=0.25, ge=0, le=2)
+    face_expand_top: float = Field(default=0.40, ge=0, le=2)
+    face_expand_bottom: float = Field(default=0.25, ge=0, le=2)
+    # Association (ByteTrack-style; assumed, values from the ByteTrack paper's defaults): detections
+    # at or above high_score match first with IoU ≥ match_iou; weaker ones need low_match_iou.
+    track_high_score: float = Field(default=0.6, gt=0, lt=1)
+    track_match_iou: float = Field(default=0.3, gt=0, lt=1)
+    track_low_match_iou: float = Field(default=0.5, gt=0, lt=1)
+    # Face blur (TODO.md E7.3, D6): mosaic to ≤ 12 px on the long side, Gaussian σ ≥ 0.15 × mask
+    # width, additive noise σ ≈ 10 grey levels. Feather: soft edge outside the ellipse (relative
+    # radius). Seed: makes the noise reproducible for tests and re-runs.
+    blur_cells: int = Field(default=12, ge=2, le=64)
+    blur_sigma_ratio: float = Field(default=0.15, ge=0.15, le=1.0)
+    blur_noise_sigma: float = Field(default=10.0, ge=0, le=64)
+    blur_feather: float = Field(default=0.15, ge=0, le=1)
+    blur_seed: int = Field(default=0, ge=0)
 
     @field_validator("db_key", "field_key")
     @classmethod
@@ -67,6 +106,11 @@ class Settings(BaseSettings):
     @property
     def db_path(self) -> Path:
         return self.data_dir / "rw.db"
+
+    @property
+    def outputs_dir(self) -> Path:
+        """Finished outputs waiting for export (E6.3; user decision 16.12)."""
+        return self.data_dir / "outputs"
 
     @property
     def host(self) -> str:

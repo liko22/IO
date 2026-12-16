@@ -30,7 +30,9 @@ beforeEach(() => {
   useSession.setState({
     session: {
       token: 'user-session',
-      user: { login: 'jan', displayName: 'Jan', role: 'EDITOR' },
+      user: { id: 1, login: 'jan', displayName: 'Jan', role: 'EDITOR' },
+      stage: 'FULL',
+      next: null,
     },
   });
   Object.defineProperty(window, 'rw', {

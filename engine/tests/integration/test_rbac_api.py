@@ -195,3 +195,18 @@ def test_role_changes_take_effect_on_the_next_request(client: TestClient, clock:
     with Session(engine) as db, db.begin():
         db.query(User).filter(User.login == "user.admin").one().role = Role.OPERATOR
     assert client.get(url, headers=headers).status_code == 403
+
+
+#: WebSocket routes check their session and permission themselves (headers can't carry tokens);
+#: each one listed here has its own auth tests. A new WebSocket route fails this test until it is
+#: reviewed and added.
+REVIEWED_WEBSOCKET_ROUTES = {"/ws/events"}  # tests/integration/test_events_ws.py
+
+
+def test_every_websocket_route_is_reviewed(app: FastAPI) -> None:
+    from fastapi.routing import APIWebSocketRoute
+    from starlette.routing import WebSocketRoute
+
+    candidates = [*app.router.routes, *(r for router in ROUTERS for r in router.routes)]
+    found = {r.path for r in candidates if isinstance(r, APIWebSocketRoute | WebSocketRoute)}
+    assert found == REVIEWED_WEBSOCKET_ROUTES

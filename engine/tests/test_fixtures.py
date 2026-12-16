@@ -24,7 +24,8 @@ def test_generated_clip_probes_as_specified(media: MediaFixtures, name: str) -> 
         if spec.video_codec:
             v = container.streams.video[0]
             assert (v.codec_context.width, v.codec_context.height) == (spec.width, spec.height)
-            assert v.average_rate == spec.fps
+            if not spec.vfr:  # a VFR clip's average rate is only close to its nominal one
+                assert v.average_rate == spec.fps
             assert v.codec_context.name in ("h264", "hevc")
         else:
             assert not container.streams.video

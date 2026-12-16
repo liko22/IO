@@ -1,0 +1,41 @@
+{
+  "title": "Użytkownicy",
+  "add": "Dodaj użytkownika",
+  "loading": "Wczytywanie listy użytkowników…",
+  "tableLabel": "Lista użytkowników",
+  "columns": {
+    "login": "Login",
+    "displayName": "Imię i nazwisko",
+    "role": "Rola",
+    "status": "Stan",
+    "createdAt": "Utworzono",
+    "actions": "Akcje"
+  },
+  "status": {
+    "active": "aktywne",
+    "inactive": "dezaktywowane",
+    "locked": "zablokowane po nieudanych logowaniach",
+    "totpOn": "weryfikacja dwuetapowa włączona",
+    "totpOff": "weryfikacja dwuetapowa nieskonfigurowana",
+    "mustChangePassword": "wymaga zmiany hasła"
+  },
+  "edit": "Edytuj",
+  "editLabel": "Edytuj użytkownika {{login}}",
+  "reset": "Resetuj",
+  "resetLabel": "Resetuj dostęp użytkownika {{login}}",
+  "role": "Rola",
+  "active": "Konto aktywne",
+  "activeHint": "Dezaktywacja kończy wszystkie sesje użytkownika i blokuje logowanie.",
+  "tempPasswordHint": "Przekaż je użytkownikowi osobiście. Przy pierwszym logowaniu ustawi własne hasło i skonfiguruje weryfikację dwuetapową.",
+  "save": "Zapisz",
+  "cancel": "Anuluj",
+  "createTitle": "Nowy użytkownik",
+  "create": "Utwórz konto",
+  "editTitle": "Edycja użytkownika {{login}}",
+  "resetTitle": "Reset dostępu: {{login}}",
+  "resetIntro": "Reset ustawia nowe hasło tymczasowe, wyłącza weryfikację dwuetapową, usuwa kody zapasowe, odblokowuje konto i kończy wszystkie sesje użytkownika.",
+  "resetSubmit": "Resetuj dostęp",
+  "created": "Utworzono konto {{login}}. Przekaż użytkownikowi hasło tymczasowe.",
+  "updated": "Zapisano zmiany konta {{login}}.",
+  "resetDone": "Zresetowano dostęp do konta {{login}}. Przekaż użytkownikowi nowe hasło tymczasowe."
+}

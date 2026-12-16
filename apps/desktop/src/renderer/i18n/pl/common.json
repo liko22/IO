@@ -13,5 +13,9 @@
     "files_few": "{{count, number}} pliki",
     "files_many": "{{count, number}} plików",
     "files_other": "{{count, number}} pliku"
+  },
+  "footer": {
+    "version": "Wersja {{version}}",
+    "engine": "Silnik przetwarzania działa (wersja {{version}})."
   }
 }

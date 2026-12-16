@@ -56,9 +56,9 @@ E0 (foundation) and E10 (integration + demo) are what make 1–9 demonstrable.
 ## Open questions (ask the instructor/user; don't block on them — use the assumed default)
 
 - Q1: Should the reporter's *own registered name* be exempt from beeping when spoken? (default: **no**, it gets beeped too; fail-closed)
-- Q2: Is output H.264 acceptable for H.265 input if the PyAV wheel lacks an HEVC encoder? (default: yes, logged as a warning)
-- Q3: Are the input parameters in D15/E5.2 accepted? (default: yes)
-- Q4: The PyAV 19.1 wheel bundles an FFmpeg build **configured with GPL components (libx264/libx265)**, so the engine ships GPL code whichever encoder we call. Is that acceptable for this university project? If not, the only clean fix is a custom LGPL FFmpeg build for PyAV (costly; would go to the backlog). (default until answered: accept, and record it in LICENSES.md; for output prefer `libx264`/`libx265` for quality, falling back to `h264_mf`/`hevc_mf`; decide before E6.2)
+- Q2: Is output H.264 acceptable for H.265 input if the PyAV wheel lacks an HEVC encoder? (default: yes, logged as a warning) → implemented in E6.2: warning `OUTPUT_CODEC_FALLBACK`. The current wheel has `libx265` and `hevc_mf`, so it doesn't trigger here.
+- Q3: Are the input parameters in D15/E5.2 accepted? (default: yes) → the values marked *assumed — confirm* in [docs/INPUT_SPEC.md](docs/INPUT_SPEC.md)
+- Q4: The PyAV 19.1 wheel bundles an FFmpeg build **configured with GPL components (libx264/libx265)**, so the engine ships GPL code whichever encoder we call. Is that acceptable for this university project? If not, the only clean fix is a custom LGPL FFmpeg build for PyAV (costly; would go to the backlog). (default until answered: accept, and record it in LICENSES.md; for output prefer `libx264`/`libx265` for quality, falling back to `h264_mf`/`hevc_mf`; decide before E6.2) → E6.2 implemented this default order. Still open: if GPL is not acceptable, drop `libx264`/`libx265` from `VIDEO_ENCODERS` in `media/encode.py`, which leaves the MF encoders. A custom FFmpeg build is still needed for a GPL-free *binary*.
 
 ## Human-only tasks (no agent can do these)
 
@@ -70,6 +70,8 @@ E0 (foundation) and E10 (integration + demo) are what make 1–9 demonstrable.
 ---
 
 ## 3. Execution order (critical path)
+
+> **Where we stopped (16.12.2026):** E1.3 → … → E7.4 are done, each on its own stacked branch, pushed and waiting for PRs. E9.1 has been started (see its notes); next comes the answer to its open question, then the implementation.
 
 Do these in order. ⏱ marks the target end of each block. If a block overruns, drop that block's P1
 items first, never P0 items of later blocks.
@@ -138,9 +140,11 @@ Layout with a skip link, landmarks (`header`/`nav`/`main`), and navigation: **Im
 - [x] Playwright: logged-out start lands on the login placeholder; nav items are real links/buttons (reachable by Tab). *(Playwright: logged-out start → `#/login`, no nav, the skip link is first in Tab order and moves focus to `main`. Nav-by-Tab is checked in Vitest with a seeded session (`app/routes.test.tsx`), because the nav needs a login and none exists before E3.3; agreed with the human. The Playwright nav check moves to E3.6.)*
 - Note: react-router 8 (hash router; the renderer runs from file://), TanStack Query, Zustand. The session is **memory only** (a reload logs the user out). The user's session token goes in the **`X-RW-Session`** header, because `Authorization` carries the launch token; the engine CORS allows it. The API client clears the session on any 401.
 
-#### [ ] E1.3 Generated API types · P1 · deps: E1.2, E3.3
+#### [x] E1.3 Generated API types · P1 · deps: E1.2, E3.3
 `pnpm gen:api` dumps the engine OpenAPI → `openapi-typescript` → `lib/api/schema.d.ts`. The API client uses these types. A CI check fails if the generated file is stale.
-- [ ] Changing a pydantic field without regenerating makes the check fail.
+- [x] Changing a pydantic field without regenerating makes the check fail. *(checked by adding a field to `HealthResponse`: `pnpm gen:api:check` fails; after regenerating, `pnpm typecheck` fails on `HealthSchema`)*
+- Note: the engine side is `uv run rw-openapi`. It builds the real app on a throwaway DB with random injected keys and never touches the keyring. `gen:api:check` runs in `check.ps1` and CI.
+- Note for E3.6+: response validators are declared as `apiSchema<'UserOut'>()(z.object({…}))`. This compiles only if the top-level keys match the engine schema exactly and the value types are compatible; nested objects are checked for assignability only. Request bodies use `ApiSchemas['LoginRequest']`.
 
 ### E2 — Database (milestone item 3)
 
@@ -228,10 +232,17 @@ ADMIN only: `GET /admin/users`, `POST /admin/users {login, display_name, role, t
   - A wrong current password is a 422 field error (never 401, which would log the client out).
 - Rules: temporary passwords follow the policy. A reset clears TOTP, recovery codes and the lock, and ends sessions. Deactivation ends sessions. A password change ends the user's other sessions.
 
-#### [ ] E3.6 UI: first-run wizard, login, users, my account · P0 · deps: E1.2, E3.5, E4.2
+#### [x] E3.6 UI: first-run wizard, login, users, my account · P0 · deps: E1.2, E3.5, E4.2
 Screens: first-run "Utwórz konto administratora", login, forced password change, users list (Table) with a create dialog, edit role, deactivate, reset, and "Moje konto" (change password). Polish validation messages tied to their fields (`aria-describedby`), and the lockout message shows the remaining time.
-- [ ] Playwright: first run → admin created → TOTP (E4.4) → create an OPERATOR → log out → OPERATOR logs in and **does not** see "Użytkownicy".
-- [ ] Playwright: once logged in, the nav items (Import / Zadania, Reporterzy, Użytkownicy for ADMIN, Moje konto, Wyloguj) are reached in order with Tab. *(moved here from E1.2)*
+- [x] Playwright: first run → admin created → TOTP (E4.4) → create an OPERATOR → log out → OPERATOR logs in and **does not** see "Użytkownicy". *(`e2e/auth.spec.ts` on the real engine. The OPERATOR also goes through the forced password change and TOTP setup. Afterwards the admin logs in again with a TOTP code.)*
+- [x] Playwright: once logged in, the nav items (Import / Zadania, Reporterzy, Użytkownicy for ADMIN, Moje konto, Wyloguj) are reached in order with Tab. *(moved here from E1.2; checked in `e2e/auth.spec.ts` after the admin's first login)*
+- Note: done together with E4.4 on `t/E3.6-E4.4-auth-ui`, one commit per task (agreed). Both E2E flows need the TOTP screens, so they were ticked in the E4.4 commit.
+- Notes:
+  - The session store now holds a `stage` (`PASSWORD_OK`/`FULL`) and `next`. `RequireAuth` lets only FULL sessions in, and `RequireStep` holds a pending login at `/login/password` or `/login/totp-setup|verify`.
+  - Form errors go through `lib/api/forms.ts` `describeError`. `AUTH_LOCKED` shows the wait as "2 min 5 s".
+  - The engine and app versions moved to a footer.
+  - `styles.css` is ~120 lines (table and modal layout), above the ~80 guide.
+  - Vitest's `testTimeout` is 20 s and Testing Library's `findBy` timeout is 5 s. Under parallel load, the supervisor tests hit the default 5 s test timeout even though their own wait is 15 s.
 
 ### E4 — 2FA TOTP (milestone item 5)
 
@@ -264,18 +275,37 @@ Screens: first-run "Utwórz konto administratora", login, forced password change
 - **Security fix (affects E3.3):** a correct password no longer resets the failure counter; only a full login does (TOTP, recovery code, or the first enrollment confirm). Before, someone who knew the password could log in again after every 4 wrong TOTP codes and guess without limit. A test shows this, and fails if the old reset comes back. E3.3's unlock test was updated and a re-lock test added.
 - Note for E4.4: `/auth/totp/verify` returns `recovery_codes_left`; warn when it gets low.
 
-#### [ ] E4.4 UI: enrollment + verification · P0 · deps: E4.2, E1.2
+#### [x] E4.4 UI: enrollment + verification · P0 · deps: E4.2, E1.2
 Enrollment screen: QR image (inline SVG, `role="img"`, Polish `aria-label`), the manual key grouped in 4-character blocks with a copy button, a 6-digit input (`inputmode="numeric"`, `autocomplete="one-time-code"`), then the recovery-codes screen (copy/save to a .txt file via the native dialog, and "Zapisałem kody" confirmation required). Verification screen with a "Użyj kodu zapasowego" toggle.
-- [ ] Playwright: enrollment completed using codes computed with `otpauth` from the manual key.
-- [ ] **(needs human)** The QR scans in Google/Microsoft Authenticator on a real phone, the shown code logs in, and the account label reads "RW Anonimizator (login)".
+- [x] Playwright: enrollment completed using codes computed with `otpauth` from the manual key. *(two enrollments plus a TOTP verify login. The recovery codes are saved through a stubbed native dialog and the file is checked on disk; the clipboard copy is checked through main.)*
+- [ ] **(needs human)** The QR scans in Google/Microsoft Authenticator on a real phone, the shown code logs in, and the account label reads "RW Anonimizator (login)". *(Partly verified by the agent: a screenshot of the real enrollment screen decodes with zxing-cpp to `otpauth://totp/RW%20Anonimizator:admin?…&issuer=RW%20Anonimizator`.)*
+- Notes:
+  - **Deviation from the spec:** the QR is an `<img>` with a `data:` URL, not inline SVG, so no engine markup is ever inserted into the DOM; it has a Polish `alt`. segno's inline SVG has no `xmlns`, so the renderer adds it (`svgDataUrl`). Without it the image doesn't render, which the E2E caught.
+  - New IPC: `clipboard:write-text` and `dialog:save-text` (main picks `.txt`; ≤ 4 KB, strict schemas). See SECURITY.md.
+  - The verify screen warns when ≤ 3 recovery codes are left, before opening the app.
 
 ### E5 — Import, validation, reporter data (milestone item 2)
 
-#### [ ] E5.1 Media probe · P0 · deps: E0.7
+#### [x] E5.1 Media probe · P0 · deps: E0.7
 `media/probe.py`: PyAV-based `probe(path) -> MediaInfo` (format name, duration_ms, size_bytes, video: codec, width, height, display rotation, fps (avg + r), is_vfr, bit_rate; audio: codec, sample_rate, channels, bit_rate). Never raises raw PyAV errors; they are mapped to `MEDIA_UNREADABLE`.
-- [ ] Tests on every E0.7 fixture, including the invalid ones (0-byte, text-as-mp4, no streams).
+- [x] Tests on every E0.7 fixture, including the invalid ones (0-byte, text-as-mp4, no streams). *(`tests/integration/test_media_probe.py`, 26 tests, which also cover:*
+  - *new fixtures: a phone clip rotated 90°, a VFR clip, and `subtitles_only.mp4`, which opens fine but has no audio or video;*
+  - *rotations of 180/270/-90;*
+  - *a missing file;*
+  - *a path with `ą ę ś`;*
+  - *Hypothesis on random bytes;*
+  - *the file name never appearing in logs.*
 
-#### [ ] E5.2 Input validation rules + spec doc · P0 · deps: E5.1
+  *Mutation checks: VFR tolerance 0, no rotation swap, and no no-streams check each make tests fail.)*
+- Notes for E5.2:
+  - **`MediaInfo.brand`** is the ISO major brand: `qt` means QuickTime/MOV, `isom`/`mp41`/… mean MP4, None for MP3. FFmpeg uses one demuxer for MP4 and MOV, so the brand is how to tell them apart.
+  - **Codec names** are FFmpeg *canonical* names (`h264`, `hevc`, `aac`, `mp3`, `pcm_s16le`), not decoder names (`mp3float`).
+  - **Rotation:** `VideoInfo.rotation_deg` is counter-clockwise in {0, 90, 180, 270}. `display_width` and `display_height` give the size after rotation; use them for the resolution rule.
+  - **`video_streams` / `audio_streams`** count all streams, for the multiple-video-streams rule.
+  - **`is_vfr`** comes from the sample-index timestamps (header only, nothing decoded), with a tolerance of max(1 tick, 1 %). `avg_fps` and `r_fps` are exact `Fraction`s.
+  - Only the container header, the sample index and the first video frame (for rotation) are read.
+
+#### [x] E5.2 Input validation rules + spec doc · P0 · deps: E5.1
 A pure function `validate(info, path) -> list[ValidationIssue]` (error/warning, code, params), table-driven. Rules (D15; *assumed* = not stated in the requirements):
 
 | Rule | Value | Code |
@@ -292,12 +322,32 @@ A pure function `validate(info, path) -> list[ValidationIssue]` (error/warning, 
 | Multiple video streams | first is used, warning | `MEDIA_MULTIPLE_VIDEO_STREAMS` |
 
 `docs/INPUT_SPEC.md` documents this table (this is the "założenia formatowe/parametryczne" deliverable).
-- [ ] Unit tests: one passing case and one failing case per rule, with boundary values (719/720, 1800/1801 s, …). Hypothesis test: `validate` never raises.
-- [ ] Every code has a Polish message with parameters in i18n (e.g. "Plik trwa 34 min – maksymalna długość to 30 min.").
+- [x] Unit tests: one passing case and one failing case per rule, with boundary values (719/720, 1800/1801 s, …). Hypothesis test: `validate` never raises. *(`tests/unit/test_validation.py`, 80 tests; Hypothesis with 300 arbitrary `MediaInfo`s. Probe → validate also runs on the real fixtures. Mutations caught: `<=` on the 720 px boundary, a missing cover-art skip, a missing extension rule.)*
+- [x] Every code has a Polish message with parameters in i18n (e.g. "Plik trwa 34 min – maksymalna długość to 30 min."). *(15 codes. The renderer formats any `*_s` param as a duration and any `*_bytes` param as a size; `errors.test.ts` checks exactly that sentence.)*
+- Decisions (user, 16.12): an audio-only MP4/MOV is an error (`MEDIA_NO_VIDEO`); "video" streams in an MP3 (cover art) are ignored; 10 GB means 10 GiB.
+- Notes for E5.3:
+  - **`validate(info, path)`** returns `ValidationIssue(severity, code, params)` in rule order; `has_errors(issues)` decides whether the import is refused. Warnings are returned along with the import.
+  - **Params never contain the path.**
+  - **`docs/INPUT_SPEC.md`** is the "założenia formatowe/parametryczne" deliverable. A test fails if a rule code is missing from it.
+  - Classification is in `container_kind`.
 
-#### [ ] E5.3 Import API · P0 · deps: E5.2, E3.4
+#### [x] E5.3 Import API · P0 · deps: E5.2, E3.4
 `POST /media/probe {path}` → `{info, issues}` (read-only, nothing stored). `POST /jobs {path, settings}` re-probes and re-validates (never trusts the client), creates a `jobs` row, and enqueues it (E6.3). Settings: `faces: bool`, `audio_pii: bool`, `reporter_ids: [..]`, `language: auto|pl|en`. Paths must be absolute, exist, and be regular files. Symlinks are resolved and checked.
-- [ ] Tests: valid file → job created. Invalid file → 422 with codes. A path to a directory or a missing file → a proper code. OPERATOR may create jobs (RBAC).
+- [x] Tests: valid file → job created. Invalid file → 422 with codes. A path to a directory or a missing file → a proper code. OPERATOR may create jobs (RBAC).
+  *(`tests/integration/test_import_api.py` (27 tests) and `tests/unit/test_intake.py`. Every role creates jobs. Directory, missing file and relative path each get their own code. The path never shows up in a response or a log. Links are tested with directory junctions, because creating symlinks needs Developer Mode or admin. The 3 symlink tests skip on this machine and run where symlinks are allowed, e.g. CI. Mutations caught: dropping the regular-file check, the re-validation, or the reporter-embedding check.)*
+- Decisions (user, 16.12):
+  - an invalid file → 422 `MEDIA_VALIDATION_FAILED {issues: [{severity, code, params}]}`;
+  - faces and speech PII both off → 422 `JOB_NOTHING_TO_DO`;
+  - every `reporter_ids` entry must exist (`REPORTER_NOT_FOUND`) and have ≥1 embedding (`REPORTER_NOT_READY`);
+  - UNC paths are allowed.
+- Assumed — confirm:
+  - an MP3 job needs speech PII on, since faces do nothing there;
+  - reporter IDs are checked only when faces are blurred;
+  - settings defaults: faces on, speech PII on, no reporters, language `auto`.
+- Notes for E6.3:
+  - **Enqueueing** = a QUEUED `jobs` row (`pipeline/jobs.py:create_job`). The runner picks QUEUED rows up at startup and after each create.
+  - **`source_path`** is the resolved path. Re-check it with `media.intake.resolve_source` before opening: the file may have moved since.
+  - **`settings_json`** holds `{audio_pii, faces, language, reporter_ids}` (sorted).
 
 #### [ ] E5.4 UI: import screen · P0 · deps: E5.3, E1.2
 "Nowe zadanie": choose a file (native dialog via preload, filters `*.mp4;*.mov;*.mp3`, plus drag-and-drop), probe summary (format, codec, resolution, fps, duration in Polish formatting), errors/warnings listed with icon + text (not colour alone), settings form (Twarze, Dane wrażliwe w mowie, reporter multi-select, language), start button disabled while errors exist.
@@ -314,19 +364,90 @@ List of reporters (name, number of photos, "gotowy" status), add/rename/delete, 
 
 ### E6 — FFmpeg video/audio pipeline (milestone item 6)
 
-#### [ ] E6.1 Decoder · P0 · deps: E5.1
+#### [x] E6.1 Decoder · P0 · deps: E5.1
 `media/decode.py`: a video frame iterator yielding `(frame_index, pts_ms, bgr ndarray)` with rotation applied, and an audio decoder giving (a) the full track as float32 mono 16 kHz for ASR and (b) the original-rate multichannel float32 for rendering. Memory stays bounded (streaming) for 30-min inputs.
-- [ ] Tests: frame count and timestamps match the probe for every fixture. Audio duration matches within ±1 audio frame.
+- [x] Tests: frame count and timestamps match the probe for every fixture. Audio duration matches within ±1 audio frame.
+  *(`tests/integration/test_decode.py` and `tests/unit/test_rotate.py`, 54 tests.*
+  - *Frame count equals the probe's new `VideoInfo.frame_count`; `pts_ms` equals the demuxed packet pts; CFR and VFR steps checked.*
+  - *Frames are BGR (colour check) and upright: the marker lands in the right corner for rotations 90, -90 (iPhone) and 180.*
+  - *Audio: ASR track and chunks within one codec frame of the length; tone and amplitude kept; PCM s16 scaled.*
+  - *Streaming: earlier frames and chunks are freed (weakref check).*
+  - *Mutations caught: no rotation, RGB instead of BGR, holding every frame, wrong s16 scale.)*
+- [ ] Real portrait phone clip shows upright *(needs human: no licensed phone clip in the repo; the convention is checked against FFmpeg's documented display-matrix semantics)*.
+- Notes for E6.2:
+  - **`VideoFrame`** keeps the exact `pts` and `time_base`; reuse them when encoding so VFR timing survives. `pts_ms` is floored and only for analysis.
+  - **Frames come out rotated upright.** The output should be written upright with no rotation flag (assumed), or rotated back with the flag kept. Decide in E6.2.
+  - **`AudioChunk.pts`** is in samples. An MP3's first chunk starts at 1105 samples (LAME delay, 25 ms); AAC/PCM start at 0.
+  - **Timestamps:** `index_entries` hold DTS, not pts (HEVC starts at -1024). The probe's VFR check uses them, which is fine because only the step spacing matters. Use demuxed packet pts for presentation times.
+  - **`MEDIA_DECODE_FAILED`** is raised mid-stream; the runner must treat it as a failed job (fail closed, no partial output).
 
-#### [ ] E6.2 Encoder/muxer · P0 · deps: E6.1
+#### [x] E6.2 Encoder/muxer · P0 · deps: E6.1
 `media/encode.py`: writes the output **in the same container** as the input, with the same resolution, fps (time base preserved) and approximate bitrate. Video encoder chosen from an ordered list based on `av.codecs_available` (H.264: `libx264` → `libopenh264` → `h264_mf`; HEVC: `libx265` → `hevc_mf` → fall back to H.264 with warning `OUTPUT_CODEC_FALLBACK`, per Q2). Audio: AAC for MP4/MOV, MP3 for MP3 (`libmp3lame` or the best available). Any GPL encoder in use is logged in LICENSES.md.
-- [ ] **Round-trip test** (identity, no masks) for every valid fixture: same container, resolution, fps; duration ±1 frame; A/V start offset ≤ 40 ms.
-- [ ] Output is written to a temp file next to the target, then atomically renamed. On failure, no partial file is left.
+- [x] **Round-trip test** (identity, no masks) for every valid fixture: same container, resolution, fps; duration ±1 frame; A/V start offset ≤ 40 ms.
+- [x] Output is written to a temp file next to the target, then atomically renamed. On failure, no partial file is left.
+  *(`tests/integration/test_encode.py` (23 tests) and `tests/unit/test_encode_plan.py` (38).*
+  - *Round trip on every valid clip: container, displayed size, fps (exact for CFR, within 1 % for VFR), frame count, duration ±1 frame (MP3: ±1 codec frame), A/V start offset ≤ 40 ms; the output passes `validate`.*
+  - *Time base and pts identical, VFR included; bitrate within 0.5–2× of the plan; 5.1 audio keeps six channels.*
+  - *Atomic writes: a mid-job failure leaves no file and no `.part`; an existing target is kept; a missing folder gives `OUTPUT_WRITE_FAILED`; a wrong frame or audio shape gives `OUTPUT_ENCODE_FAILED`.*
+  - *Mutations caught: no time base, copied metadata, no cleanup, writing in place, no fallback. Found and fixed: >2-channel audio crashed (`av.AudioLayout(int)` is invalid).)*
+- [ ] Output plays correctly in Windows Media Player / VLC *(needs human: by eye and ear)*.
+- Decisions (user, 16.12):
+  - frames are written **upright with no rotation flag**;
+  - **all input metadata is stripped**: the container is created fresh, and a test proves GPS, title, date and comment are gone.
+- Assumed — confirm:
+  - an odd width or height is cropped by 1 px to even (4:2:0);
+  - the x264/x265 preset is `veryfast` (CPU only);
+  - bitrate bounds are video 0.5–100 Mbit/s and audio 96–320 kbit/s (PCM → 320 k AAC).
+- Notes for E6.3:
+  - **Plan the output:** `plan = plan_output(probe(source))`. Surface `plan.warnings` (`OUTPUT_CODEC_FALLBACK`) on the job.
+  - **Write it:** `write_media(target, plan, frames, chunks)` takes iterators (masked frames, beeped chunks) and merges them by time itself.
+  - **Exceptions keep their codes:** an EngineError raised by an input iterator (e.g. `MEDIA_DECODE_FAILED`) passes through unchanged; anything else becomes `OUTPUT_ENCODE_FAILED`.
+  - **Temp files:** the `.part` file lives next to the target and is always cleaned up.
 
-#### [ ] E6.3 Job runner + progress · P0 · deps: E6.2, E5.3
+#### [x] E6.3 Job runner + progress · P0 · deps: E6.2, E5.3
 `pipeline/runner.py`: a single worker (thread) with a FIFO queue. Stages: `PROBE → ANALYZE_VIDEO → ANALYZE_AUDIO → RENDER → DONE` (`FAILED`/`CANCELLED`). Stages are pluggable callables (face/audio stages are plugged in by E7/E9; identity until then). Progress (stage, percent, ETA) is persisted on the job and pushed over `WS /ws/events` (token-authenticated). `POST /jobs/{id}/cancel`. Each job ends with `stats_json` holding counts and the number of fail-closed events. Output goes to a job temp path. `POST /jobs/{id}/export {target_path}` (EDITOR/ADMIN) copies it to the user-chosen location, and the temp file is then deleted (D13). Temp outputs of failed or cancelled jobs are deleted.
-- [ ] Integration test: job on a fixture → DONE → export → the file exists and is valid.
-- [ ] Tests: cancel mid-run → CANCELLED and no temp files remain. Engine restart → previously RUNNING jobs are marked FAILED (`JOB_INTERRUPTED`).
+- [x] Integration test: job on a fixture → DONE → export → the file exists and is valid.
+  *(`tests/integration/test_runner.py`: every valid clip runs to DONE and its output passes `validate`. Export by an EDITOR to a folder named `Eksport ąę` produces a valid file; no `.part` is left; the pending output is deleted; a second export answers `JOB_OUTPUT_GONE`.)*
+- [x] Tests: cancel mid-run → CANCELLED and no temp files remain. Engine restart → previously RUNNING jobs are marked FAILED (`JOB_INTERRUPTED`).
+  *(Cancel is tested in four places:*
+  - *in an analysis stage;*
+  - *mid-render, while the `.part` file exists;*
+  - *right after the output is written;*
+  - *while still QUEUED (never started).*
+
+  *In every case the outputs folder ends up empty. Restart and stop:*
+  - *a restart turns RUNNING into FAILED `JOB_INTERRUPTED`, finishes QUEUED jobs, and deletes orphan and `.part` files, while DONE outputs survive;*
+  - *stopping the engine mid-job also gives `JOB_INTERRUPTED`.*
+
+  *Also covered:*
+  - *`test_jobs_api.py` (28): visibility, cancel and export rights, export target checks;*
+  - *`test_events_ws.py` (13): subprotocol auth, filtering, session re-checks, live progress of a real job;*
+  - *unit tests for progress and the event hub.*
+
+  *Mutations caught: no recovery, no cleanup on cancel, no list filter, no source check, no WebSocket filter, the WebSocket touching the session, the subprotocol bearer accepted for HTTP.)*
+- Decisions (user, 16.12):
+  - **Pending outputs** go to `<data_dir>/outputs/job-<id>.<ext>`: kept across restarts, deleted on export, failure or cancel.
+  - **Cancel:** the owner, or ADMIN/EDITOR (`jobs.view_all`). The route needs `jobs.create`.
+  - **WebSocket auth** uses subprotocols `rw.v1`, `rw.bearer.<launch>`, `rw.session.<session>`.
+  - **Export target:** absolute, in an existing folder, with the output's extension, never the source. Overwriting other files is allowed.
+- Assumed — confirm:
+  - stage weights for overall progress: PROBE 2 %, faces 43 %, speech 15 %, render 40 % (revisit with E7/E9 timings);
+  - progress is written and pushed at most every 500 ms (`RW_PROGRESS_INTERVAL_MS`);
+  - stopping the engine mid-job → FAILED `JOB_INTERRUPTED`, not CANCELLED;
+  - `GET /jobs` returns the newest 500.
+- Notes for E6.4:
+  - **WebSocket:**
+    - connect with `new WebSocket(url, ['rw.v1', 'rw.bearer.' + launchToken, 'rw.session.' + sessionToken])`;
+    - wait for `{type: 'ready'}`, *then* (re)load `GET /jobs`;
+    - after that, messages are `{type: 'job', job: JobOut}`;
+    - close codes: 4401 (session gone: go to login), 4403, 4400.
+  - **`JobOut`** has `stage`, `progress` (0..1), `eta_s`, `source_name`, `created_by.display_name`, `output_ready`, `exported_at`, `warnings` (codes), and `stats` (`frames`, `audio_samples`, `fail_closed`).
+  - **Export:** `POST /jobs/{id}/export {target_path}` works once per job; then `output_ready` is false.
+  - **Cancel:** `POST /jobs/{id}/cancel` returns 202 with the job as it is now; RUNNING becomes CANCELLED shortly after.
+- Notes for E7/E9 (the stage contract, `pipeline/stages.py`):
+  - **An analysis stage** is `(ctx: StageContext) -> None`. It reads `ctx.source` itself, calls `ctx.report(fraction)` often (this is also where cancellation happens), and counts fail-closed events in `ctx.stats[FAIL_CLOSED_VIDEO_FRAMES / FAIL_CLOSED_AUDIO_SEGMENTS]`.
+  - **Masks:** the stage sets `ctx.video_mask` / `ctx.audio_mask` (same shapes); RENDER applies them.
+  - **Wiring:** plug stages in via `create_app(..., pipeline=Pipeline(analyze_video=…, analyze_audio=…))`. The default must become the real stages in E7.5/E9.5.
 
 #### [ ] E6.4 UI: jobs list + progress + export · P0 · deps: E6.3, E1.2
 "Zadania": a table (file name, status, created, by whom). Progress view with a ProgressBar + `aria-live` stage announcements, cancel, and a result summary (e.g. "Zamaskowano 3 twarze", "Wypikano 4 fragmenty" — Polish plurals). "Eksportuj" opens the native save dialog, shown only to EDITOR/ADMIN.
@@ -334,28 +455,103 @@ List of reporters (name, number of photos, "gotowy" status), add/rename/delete, 
 
 ### E7 — Face detection & blurring (milestone item 7)
 
-#### [ ] E7.1 Face detector (SCRFD) · P0 · deps: E0.6
+#### [x] E7.1 Face detector (SCRFD) · P0 · deps: E0.6
 `vision/face_detector.py` implementing the `FaceDetector` protocol: SCRFD `det_10g.onnx` through onnxruntime CPU, letterbox to 640, decode anchors (strides 8/16/32), NMS 0.4, score threshold **0.35** (recall-oriented, in config), and 5 landmarks. For frames above 1080p, detect on a ≤1920-px downscaled copy (4K tiling is backlog B14).
-- [ ] Tests (`models`): each NASA portrait → exactly 1 face with IoU ≥ 0.5 against the hand-labelled bbox. A blank frame → 0 faces. A synthetic group (3 portraits pasted) → 3 faces.
-- [ ] Benchmark is printed in the test log: ms/frame at 720p and 1080p on this machine.
+- [x] Tests (`models`): each NASA portrait → exactly 1 face with IoU ≥ 0.5 against the hand-labelled bbox. A blank frame → 0 faces. A synthetic group (3 portraits pasted) → 3 faces.
+- [x] Benchmark is printed in the test log: ms/frame at 720p and 1080p on this machine.
+  *(`tests/integration/test_face_detector.py` (16 tests, `models`):*
+  - *all 8 portraits give exactly 1 face, with IoU 0.76–0.91 against the labels and sane landmarks;*
+  - *black, gray and noise frames give 0 faces;*
+  - *a 1920×1080 group of 3 people gives 3 faces;*
+  - *a 4K frame is downscaled to 1920 and its boxes map back to 4K coordinates;*
+  - *a phone clip stored sideways with a 90° flag, decoded upright by E6.1, gives the face.*
 
-#### [ ] E7.2 Tracker + temporal coverage · P0 · deps: E7.1
+  *Unit tests (`test_geometry.py`, `test_face_detector_unit.py`, 22) use a stub ONNX session: exact coordinate mapping, threshold inclusive at 0.35, clipping, NMS, fail closed with `FaceDetectorError`, rejected inputs, unexpected model outputs. Mutations caught: no rescale back, threshold 0.9, no NMS, no BGR→RGB.)*
+  *Benchmark on this machine (12 logical CPUs; ONNX Runtime picks the thread count): **720p ≈ 201 ms/frame, 1080p ≈ 202 ms/frame** (both are letterboxed to 640, so they cost the same). With `RW_ONNX_INTRA_OP_THREADS=8`, 1080p is ≈ 152 ms; 4 → 223, 2 → 514, 1 → 985.*
+- [ ] **(needs human)** Spot-check the face labels in `tests/fixtures/faces/labels.json`. Run `cd engine; uv run python -m tests.label_preview`, then look at the images: green = label, red = detector. *(The agent drew the labels by eye before the detector existed and checked the preview of the lowest-IoU image, armstrong_1.)*
+- Decisions (user, 16.12): new dependencies `onnxruntime` and `opencv-python-headless`; labels drawn by the agent and spot-checked by the human.
+- Notes for E7.2–E7.5:
+  - **Protocol:** `vision.types.FaceDetector.detect(bgr) -> list[FaceDetection]`, best first. `box` is (x1, y1, x2, y2) in frame pixels.
+  - **Landmarks** are (5, 2) float32 in InsightFace order: left eye, right eye, nose, left mouth corner, right mouth corner (`left` = the image's left).
+  - **Fail closed:** `detect` raises `FaceDetectorError` when a frame can't be analysed. The caller must mask the whole frame and count it in `ctx.stats[FAIL_CLOSED_VIDEO_FRAMES]`.
+  - **Speed:** about 200 ms per detection. A 30-min 25 fps clip at `detect_every_n=2` means about 75 min of detection, so E7.4 should report progress per detected frame and consider thread tuning.
+  - **Build it** with `ScrfdDetector.from_settings(settings)`. The model's SHA-256 is verified once per process through `ModelStore`.
+
+#### [x] E7.2 Tracker + temporal coverage · P0 · deps: E7.1
 `vision/tracker.py`: an IoU-based tracker (ByteTrack-style two-stage matching; implement it here, don't copy it) with stable track IDs, detection every `detect_every_n` frames (default **2**, config) with linear interpolation of boxes in between, and **persistence of 0.5 s** after the last detection (keeps the mask in place to prevent "blinking"). Boxes are expanded by **25 %** and clipped to the frame.
-- [ ] Unit tests on synthetic box sequences: ID stays stable while moving, a gap ≤ 0.5 s stays masked, crossing tracks don't swap IDs in the simple case.
-- [ ] Integration: a moving pasted face across 3 s → **every** frame has a mask covering ≥ 80 % of the face (the exposure-rate check).
+- [x] Unit tests on synthetic box sequences: ID stays stable while moving, a gap ≤ 0.5 s stays masked, crossing tracks don't swap IDs in the simple case.
+- [x] Integration: a moving pasted face across 3 s → **every** frame has a mask covering ≥ 80 % of the face (the exposure-rate check).
+  *(`tests/unit/test_tracker.py` (18 tests):*
+  - *IDs stay stable while moving, for two faces at once, and when crossing; an accelerating face keeps its ID only because of the velocity prediction;*
+  - *a 0.4 s gap keeps the ID, 0.6 s starts a new one; weak detections continue tracks and start their own;*
+  - *interpolation is exact in time, also with uneven (VFR) timestamps; hold is ±500 ms inclusive, nothing at ±501 ms;*
+  - *exact expansion and clipping; Hypothesis: masks stay in the frame and cover every detection.*
 
-#### [ ] E7.3 Blur renderer · P0 · deps: E7.2
+  *`tests/integration/test_tracker_coverage.py` (`models`): a real portrait crosses a 720p frame for 3 s with SCRFD every 2nd frame. Coverage is **100 % on all 75 frames**; with every 3rd detection missed it is still at least 94 %.*
+
+  *Mutations caught: no prediction, persistence 0, no expansion, no pre-roll, hold instead of interpolate. The simple crossing case passes even without the prediction (a parameter search found no crossing where only prediction helps), so the accelerating-face test is what checks the prediction.)*
+- Decisions (user, 16.12):
+  - **Expansion:** boxes grow by 25 % of the width on each side, 40 % of the height above, 25 % below, then are clipped;
+  - **pre-roll:** each track's first box is held 0.5 s backwards, like the 0.5 s persistence.
+- Assumed — confirm:
+  - **ByteTrack values:** high score 0.6, match IoU 0.3, low-score match IoU 0.5;
+  - **greedy matching** (highest IoU first) instead of the Hungarian algorithm;
+  - **weak detections** (0.35–0.6) also start tracks, unlike ByteTrack, so every detection is masked;
+  - **splitting over merging:** a face jumping too far to predict starts a new track (both are masked). Merging different people could move a reporter's exemption to someone else (E8.2).
+- Notes for E7.3/E7.4/E8.2:
+  - **Stage loop:** on every `face_detect_every_n`-th frame run `tracker.update(index, pts_ms, detector.detect(frame))`; after the pass build `MaskTimeline(tracker.tracks(), w, h, TrackerSettings.from_settings(s))`; in RENDER call `timeline.boxes_at(frame.pts_ms)` to get `TrackBox(track_id, box)`, expanded and clipped.
+  - **Track ids** are what E8.2 marks as "reporter" (skip those boxes).
+  - **`coverage()`** in `test_tracker_coverage.py` measures exposure; reuse it for the E7.4 end-to-end check.
+
+#### [x] E7.3 Blur renderer · P0 · deps: E7.2
 `vision/blur.py` (D6): elliptical, feathered mask over the expanded box. Inside it: downscale the region to ≤ 12 px on its long side, upscale, then Gaussian blur with **σ ≥ 0.15 × box width**, then additive Gaussian noise (σ ≈ 10 levels, seeded per track), so detail is destroyed rather than merely softened. Vectorized with NumPy/OpenCV, no per-pixel Python loops.
-- [ ] **De-identification test (`models`):** for each fixture face after blurring, SCRFD finds no face (score < 0.35) **and** ArcFace cosine similarity to the original < 0.25.
-- [ ] Pixels outside all masks are unchanged before encoding (exact array equality test).
+- [x] **De-identification test (`models`):** for each fixture face after blurring, SCRFD finds no face (score < 0.35) **and** ArcFace cosine similarity to the original < 0.25.
+- [x] Pixels outside all masks are unchanged before encoding (exact array equality test).
+  *(`tests/integration/test_deidentification.py`: for all 8 NASA portraits, **SCRFD finds no face after the blur** and the ArcFace cosine to the original is **−0.057…0.051**. That's measured at the original landmarks, the attacker's best alignment. A sanity check shows the measure works: unblurred same-person pairs score > 0.5 (0.67–0.71).*
 
-#### [ ] E7.4 Face stage + fail-closed · P0 · deps: E7.3, E6.3
+  *`tests/unit/test_blur.py` (11):*
+  - *pixels outside all masks are exactly equal, box corners included; the input is not modified;*
+  - *alpha = 1 on the whole tight face box, with the soft edge outside the ellipse;*
+  - *detail destroyed (Laplacian variance < 1 %), right up to the frame edge;*
+  - *the 12-cell mosaic step on its own; deterministic noise per track and frame.*
+
+  *`tests/unit/test_face_embedder_unit.py` (8).*
+
+  *Mutations caught: a weak blur, an ellipse built from the clipped box, the feather inside the ellipse, blurring in place, a 64-cell mosaic. The 64-cell mosaic doesn't break de-identification: the σ = 0.15 × width blur alone already suffices, so the mosaic is extra margin. It is caught by the isolated mosaic test.)*
+- Decision (user, 16.12): the ArcFace embedder (`vision/face_embedder.py`: 5-point alignment, `w600k_r50.onnx`, L2-normalised) was built here, so the DoD's similarity check could run. E7.5 keeps the quality score and the genuine/impostor test.
+- Notes for E7.4:
+  - **Call:** `blur_faces(frame.image, timeline.boxes_at(frame.pts_ms), frame.index, BlurSettings.from_settings(s))`. It returns a new array.
+  - **`TrackBox.extent`** (unclipped) shapes the ellipse, and `box` is the pixel region. A whole-frame fail-closed mask can reuse it with `extent` = the frame scaled ×1.5, so the ellipse covers the corners.
+  - **The soft edge lies outside the ellipse.** With E7.2's expansion, the detector's face box always sits at full strength.
+
+#### [x] E7.4 Face stage + fail-closed · P0 · deps: E7.3, E6.3
 `pipeline/stages/faces.py`: decode → detect/track → blur (skipping tracks marked reporter, see E8.2) → frames to the encoder. If the detector raises or returns invalid output on a frame → **blur the whole frame**, `stats.fail_closed_frames += 1`. Stats: unique face tracks, masked tracks, and seconds of exposure masked.
-- [ ] Integration test: a fixture with a pasted face → the output has a blurred region where the face was (the detector finds nothing in the output).
-- [ ] Test: a stub detector that throws on frame 10 → frame 10 is fully blurred in the output, and the counter equals 1.
+- [x] Integration test: a fixture with a pasted face → the output has a blurred region where the face was (the detector finds nothing in the output).
+- [x] Test: a stub detector that throws on frame 10 → frame 10 is fully blurred in the output, and the counter equals 1.
+  *`tests/integration/test_faces_stage_models.py` (`models`): a 2 s 720p clip with a real portrait runs through the app's **default** pipeline. The source has a detectable face on every frame. In the output, the highest SCRFD score on any of the 50 frames is **0.000**. Stats: 1 track, ~2 s masked, 0 fail-closed.*
+
+  *`tests/integration/test_faces_stage.py` (fast suite, stub detector, through the runner):*
+  - *a stub throwing on frame 10 leaves frames 9, 10 and 11 destroyed (fine-detail correlation with the input < 0.1) while frames 0, 8, 12 and 20 are kept (> 0.9); `fail_closed.video_frames == 1`, `fully_masked_frames == 3`;*
+  - *a NaN box fails closed the same way;*
+  - *a fixed box is blurred while the rest of the frame stays at codec noise;*
+  - *missing models → FAILED `MODELS_MISSING` with no output;*
+  - *faces off → the stage never runs;*
+  - *the app's default pipeline is the face stage.*
+
+  *Unit tests: the neighbour rule, output validation, whole-frame blur. Mutations caught: no neighbours, a swallowed failure, no validation, the default not wired, no whole-frame blur.)*
+- Decisions (user, 16.12):
+  - **Neighbour frames:** a failed detection also blurs whole the frames up to the next detection on either side. The fail-closed counter counts failed detections; `faces.fully_masked_frames` counts the frames blurred whole.
+  - **The real face stage is the app's default now.** Models load on the first face job. Tests that run jobs without weights pass `Pipeline()`.
+- Changes made here:
+  - **File placement:** the stage is `pipeline/faces.py`, not `pipeline/stages/faces.py`, because `stages.py` is a module.
+  - **E7.3's blur is faster:** the Gaussian now runs at mosaic resolution with σ scaled alike, then the result is scaled up. A whole-frame σ of ~300 px took seconds per frame before; a whole 1080p frame now takes ~0.2 s. De-identification was re-measured and still holds: cosine ≤ 0.053, no detections.
+- Notes for E8.2 and E6.4:
+  - **E8.2:** fill `FaceStage.exempt_track_ids` (reporter tracks) before the mask is built. `face_masked_tracks` then excludes them. Exempt tracks are never blurred, so match them conservatively (D7).
+  - **E6.4:** `stats.faces` has `tracks`, `masked_tracks`, `masked_ms` and `fully_masked_frames`; `stats.fail_closed.video_frames` counts failed detections. Example text: "Zamaskowano 3 twarze".
 
 #### [ ] E7.5 Face embedder (ArcFace) · P0 · deps: E7.1
 `vision/face_embedder.py` implementing `FaceEmbedder`: 5-point similarity alignment to the standard 112×112 ArcFace template, `w600k_r50.onnx`, L2-normalized 512-d output. Quality score = detection score × size factor × sharpness.
+- *Partly done in E7.3: `vision/face_embedder.py` (`ArcFaceEmbedder`, `alignment_matrix`, `cosine`) exists with unit tests. Same-person pairs already measure 0.67–0.71 and aldrin↔glenn 0.11. Remaining: the quality score and this test.*
 - [ ] Tests (`models`): same astronaut across two photos → cosine > 0.5. Different people → < 0.3 (report the actual values in the test output).
 
 ### E8 — Reporter exclusion by photo (milestone item 9)
@@ -373,9 +569,23 @@ Matching runs per track before rendering, so reporter tracks are not blurred and
 
 ### E9 — Audio: beep over spoken sensitive data (milestone item 8)
 
-#### [ ] E9.1 ASR wrapper · P0 · deps: E0.6, E6.1
+#### [~] E9.1 ASR wrapper · P0 · deps: E0.6, E6.1
 `audio/asr.py` implementing `Asr`: faster-whisper from the **local** model dir (D9), int8 CPU, `word_timestamps=True`, VAD filter on, language auto/pl/en. Output: `Word(text, start_ms, end_ms, prob, lang)`. Segments where ASR fails or produces nothing while VAD says speech → an `UnrecognizedSpeech(start_ms, end_ms)` span (used for fail-closed).
 - [ ] Test (`models`, `slow`): on the H4/TTS fixture, word count is within ±20 % of the transcript, the fake PESEL appears as digits or number words, and timestamps are monotonic and within the clip.
+- **Status (16.12, end of day): started, paused.** Branch `t/E9.1-asr` (stacked on E7.4). It contains only the new dependency `faster-whisper` 1.2.1 (+ ctranslate2 4.9.3, tokenizers, huggingface-hub…; rows in LICENSES.md). `audio/asr.py` is not written yet.
+- Findings from the prototype (whisper-small, int8, CPU):
+  - **Don't let faster-whisper decode files:** its `decode_audio` calls `av.open(..., metadata_errors=…)`, which PyAV 19 rejects. Pass the samples from E6.1's `decode_audio_for_asr` (16 kHz mono float32) instead; this works.
+  - **Offline:** load with `WhisperModel(<local dir>, device="cpu", compute_type="int8", local_files_only=True)`, and set `HF_HUB_OFFLINE=1`. The Silero VAD v6 model ships inside the package (`faster_whisper/assets/silero_vad_v6.onnx`), so nothing is downloaded. Plan: a test that blocks sockets during transcription.
+  - **Fixtures:**
+    - `pl_pii.wav` (15.7 s): 7.5 s to transcribe; language `pl` at 0.99. The PESEL comes out as two tokens, `4405` + `-1401359,`; the phone number as three, `601`/`-234`/`-567.`. Word probabilities are ≥ 0.61. The SAPI voice reads "PESEL" aloud as "powszechny elektroniczny system ewidencji ludności".
+    - `en_pii.wav`: `en` at 0.99, the phone number as `555`/`-123`/`-4567.`
+    - `pl_plain.wav`: clean.
+  - **VAD** (`get_speech_timestamps`): the default options give one region per clip. With `min_silence_duration_ms=300` and `speech_pad_ms=100`, the regions follow the speech closely, e.g. pl_pii: 0–1.6 s and 2.27–15.11 s. The words end at 14.28 s, so the clip's tail would count as "speech without words" (~0.8 s). Tune the thresholds on the fixtures.
+- **Open question (asked; user paused before answering):** besides "VAD hears speech but no word covers it" (gap ≥ 0.5 s, words padded 0.25 s), should words with Whisper probability < 0.3 also become `UnrecognizedSpeech`, so they get beeped? The recommendation is yes, for recall: a misheard name or number would otherwise pass the PII rules. On the clean fixtures every word is ≥ 0.6.
+- Planned design (not yet approved):
+  - **Types:** `Word(text, start_ms, end_ms, prob, lang)`, `UnrecognizedSpeech(start_ms, end_ms)`, and `Transcript(words, unrecognized, language)`. `Asr.transcribe(track: AudioTrack, language) -> Transcript`.
+  - **Model choice:** the model dir's files are verified via `ModelStore`. Config `RW_ASR_MODEL` (`small`/`medium`, D9).
+  - **Failure:** if ASR fails entirely, raise `AsrError`; E9.4 then beeps the whole track.
 
 #### [ ] E9.2 PII rules: identifiers · P0 · deps: E0.2
 `audio/pii/ids.py`, a pure module. It normalizes the word stream (lowercase, strip punctuation, **Polish number words → digits**: "czterdzieści cztery zero pięć…" → "4405…", digits split across words joined back together, "małpa"/"at" → `@`, "kropka"/"dot" → `.`), then detects spans whose tokens map back to word indices: **PESEL** (11 digits, checksum + valid date), **NIP** (10 digits, checksum), **REGON** (9/14, checksum), **IBAN/NRB** (PL + 26 digits or 26 digits, mod-97), **phone** (PL 9 digits, optional +48/0048, typical groupings), **e-mail**, **ID card** (3 letters + 6 digits, checksum), **passport** (2 letters + 7 digits, checksum). Checksum-invalid matches of the right length are **still flagged** as `*_SUSPECT` (recall over precision) and get beeped too.
@@ -435,4 +645,8 @@ Update `docs/DEVIATIONS.md` (what's done, what was simplified and why: D13, D14,
 - **B18** UI styling and design pass (layout, visual hierarchy, icons, the timeline editor's look), plus a full WCAG 2.1 AA audit with NVDA (PLAN §5.10). Deferred by D17.
 - **B19** Engine startup failures (`DB_KEY_INVALID`, `DB_KEY_MISSING`, `KEYSTORE_UNAVAILABLE`) currently show as the generic "Nie udało się uruchomić silnika". Pass the code from the engine (e.g. a JSON error line on stdout) through the supervisor to the UI, with recovery advice.
 - **B20** Default data dir `%LOCALAPPDATA%\RWAnonimizator` is also used by the io-projekt2 reference app on this machine (its `rw.db` + `vault/`). Running both would make this app refuse to start with `DB_KEY_MISSING` (fail closed, nothing is overwritten). Decide whether to rename the folder (e.g. `RWAnonimizator2`) or document it.
-- **B21** The engine fast suite takes ~64 s (AGENTS.md §7 target: < 60 s), as of E3.5 with 299 tests. No single test dominates: each of ~150 API tests creates a new SQLCipher DB and runs migrations. Options: copy a pre-migrated template DB per test, or `pytest-xdist`. Do it before the media/ML tests add more.
+- **B23** Small-face recall: every frame is letterboxed to 640 px, so a 1080p frame is scaled to ⅓ and faces under ~30 px (crowds, wide shots) can be missed. Options: tiling (with B14), a larger `RW_FACE_DET_INPUT` (e.g. 960/1280, ~2–4× slower), or a second pass on the upper part of the frame. Measure the recall on a crowd fixture first.
+- **B24** Detector speed: tune `RW_ONNX_INTRA_OP_THREADS` per machine (8 was 25 % faster than ORT's default here), and consider batching frames or an INT8-quantized SCRFD.
+- **B25** Face analysis time: the analysis pass decodes and detects on every 2nd frame (~200 ms per detection), so a 30-min 25 fps clip takes ~75 min. Options: B24 thread tuning, detecting on a downscaled stream, batching, a smaller or quantized SCRFD (accuracy must be re-checked).
+- **B22** Expiry of never-exported pending outputs in `<data_dir>/outputs` (e.g. after N days, or on logout), with a UI note. Until then they stay until exported (E6.3, user 16.12).
+- **B21** The engine fast suite takes ~64 s (AGENTS.md §7 target: < 60 s), as of E3.5 with 299 tests. In E1.3 (302 tests) it measured 105–108 s across two runs. The 3 new tests take about 2 s, so most of the rise is run-to-run variance or machine load. No single test dominates: each of ~150 API tests creates a new SQLCipher DB and runs migrations. Options: copy a pre-migrated template DB per test, or `pytest-xdist`. Do it before the media/ML tests add more. As of E6.3: 651 tests in 130 s. The job-runner tests add ~25 s; each encodes real clips and none takes more than 5 s.

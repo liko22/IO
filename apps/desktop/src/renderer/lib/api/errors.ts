@@ -1,6 +1,7 @@
 import i18n from 'i18next';
 import { z } from 'zod';
 
+import { formatBytes, formatDuration } from '../../i18n/format';
 import errors from '../../i18n/pl/errors.json';
 
 /** Codes produced by the client itself, next to the engine's `ErrorCode`s. */
@@ -30,6 +31,20 @@ function isKnown(code: string): code is ErrorKey {
 }
 
 /**
+ * Display forms of unit-suffixed engine params: `actual_s` → `actual` ("34 min"), `max_bytes` →
+ * `max` ("10 GB"). Translations use the short name; the raw value stays available too.
+ */
+function formattedParams(params: Readonly<Record<string, unknown>>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(params)) {
+    if (typeof value !== 'number') continue;
+    if (key.endsWith('_s')) out[key.slice(0, -2)] = formatDuration(value);
+    else if (key.endsWith('_bytes')) out[key.slice(0, -6)] = formatBytes(value);
+  }
+  return out;
+}
+
+/**
  * Polish message for any error. Unknown codes (e.g. from a newer engine) get the generic text
  * instead of a missing-key bug. Engine params go to `replace` so they can't override t() options.
  */
@@ -39,7 +54,7 @@ export function errorMessage(error: unknown): string {
   if (!isKnown(error.code)) return t('UNKNOWN_ERROR', { replace: { status: error.status } });
   const count = error.params['count'];
   return t(error.code, {
-    replace: { status: error.status, ...error.params },
+    replace: { status: error.status, ...error.params, ...formattedParams(error.params) },
     ...(typeof count === 'number' ? { count } : {}),
   });
 }
