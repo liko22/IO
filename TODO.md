@@ -383,7 +383,7 @@ List of reporters (name, number of photos, "gotowy" status), add/rename/delete, 
 `media/encode.py`: writes the output **in the same container** as the input, with the same resolution, fps (time base preserved) and approximate bitrate. Video encoder chosen from an ordered list based on `av.codecs_available` (H.264: `libx264` → `libopenh264` → `h264_mf`; HEVC: `libx265` → `hevc_mf` → fall back to H.264 with warning `OUTPUT_CODEC_FALLBACK`, per Q2). Audio: AAC for MP4/MOV, MP3 for MP3 (`libmp3lame` or the best available). Any GPL encoder in use is logged in LICENSES.md.
 - [x] **Round-trip test** (identity, no masks) for every valid fixture: same container, resolution, fps; duration ±1 frame; A/V start offset ≤ 40 ms.
 - [x] Output is written to a temp file next to the target, then atomically renamed. On failure, no partial file is left.
-  *(`tests/integration/test_encode.py` (23 tests) and `tests/unit/test_encode_plan.py` (37).*
+  *(`tests/integration/test_encode.py` (23 tests) and `tests/unit/test_encode_plan.py` (38).*
   - *Round trip on every valid clip: container, displayed size, fps (exact for CFR, within 1 % for VFR), frame count, duration ±1 frame (MP3: ±1 codec frame), A/V start offset ≤ 40 ms; the output passes `validate`.*
   - *Time base and pts identical, VFR included; bitrate within 0.5–2× of the plan; 5.1 audio keeps six channels.*
   - *Atomic writes: a mid-job failure leaves no file and no `.part`; an existing target is kept; a missing folder gives `OUTPUT_WRITE_FAILED`; a wrong frame or audio shape gives `OUTPUT_ENCODE_FAILED`.*
