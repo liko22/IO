@@ -137,6 +137,22 @@ permission like everything else.
 **Order of checks:** launch token (401) → session present and valid (401) → session stage (403
 `AUTH_SECOND_FACTOR_REQUIRED`) → permission (403 `AUTH_FORBIDDEN`).
 
+## Source files (E5.3)
+
+- `POST /media/probe` and `POST /jobs` need `jobs.create`.
+- **The path is never trusted.** `POST /jobs` resolves, probes and validates the file again, even
+  after the UI has probed it (`engine/rw_engine/media/intake.py`):
+  - the path must be absolute;
+  - symlinks and junctions are resolved;
+  - the result must be an existing regular file.
+  Directories, missing files and malformed paths each get their own code.
+- **Network (UNC) paths are allowed** (decided 16.12.2026). Reading a share keeps the data within
+  the user's own network, and nothing is sent anywhere.
+- **The file is opened read-only.** No copy is made (D13).
+- **File names can contain personal data**, so the path:
+  - never appears in an error, a response or a log;
+  - is stored only as `jobs.source_path`, in the SQLCipher database, after symlinks are resolved.
+
 ## Data at rest
 
 See [DB_SCHEMA.md](DB_SCHEMA.md):

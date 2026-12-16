@@ -226,10 +226,53 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/media/probe': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Probe Media */
+    post: operations['probe_media_media_probe_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/jobs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Create Job */
+    post: operations['create_job_jobs_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** AudioOut */
+    AudioOut: {
+      /** Codec */
+      codec: string;
+      /** Sample Rate */
+      sample_rate: number;
+      /** Channels */
+      channels: number;
+    };
     /** ChangePasswordRequest */
     ChangePasswordRequest: {
       /**
@@ -259,6 +302,12 @@ export interface components {
        */
       password: string;
     };
+    /** CreateJobRequest */
+    CreateJobRequest: {
+      /** Path */
+      path: string;
+      settings?: components['schemas']['JobSettingsIn'];
+    };
     /** CreateUserRequest */
     CreateUserRequest: {
       /** Login */
@@ -272,6 +321,19 @@ export interface components {
        */
       temp_password: string;
     };
+    /** CreatedJobOut */
+    CreatedJobOut: {
+      /** Id */
+      id: number;
+      status: components['schemas']['JobStatus'];
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Warnings */
+      warnings: components['schemas']['IssueOut'][];
+    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
@@ -284,6 +346,44 @@ export interface components {
       /** Version */
       version: string;
     };
+    /** IssueOut */
+    IssueOut: {
+      severity: components['schemas']['Severity'];
+      /** Code */
+      code: string;
+      /** Params */
+      params: {
+        [key: string]: unknown;
+      };
+    };
+    /** JobSettingsIn */
+    JobSettingsIn: {
+      /**
+       * Faces
+       * @default true
+       */
+      faces: boolean;
+      /**
+       * Audio Pii
+       * @default true
+       */
+      audio_pii: boolean;
+      /** Reporter Ids */
+      reporter_ids?: number[];
+      /** @default auto */
+      language: components['schemas']['Language'];
+    };
+    /**
+     * JobStatus
+     * @enum {string}
+     */
+    JobStatus: 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'CANCELLED';
+    /**
+     * Language
+     * @description Speech language for ASR: detected automatically, or fixed.
+     * @enum {string}
+     */
+    Language: 'auto' | 'pl' | 'en';
     /**
      * LoginNext
      * @description What the client must do after a correct password (TODO.md E3.3).
@@ -307,6 +407,28 @@ export interface components {
       next: components['schemas']['LoginNext'];
       user: components['schemas']['UserOut'];
     };
+    /** MediaInfoOut */
+    MediaInfoOut: {
+      /** Container */
+      container: string;
+      /** Duration Ms */
+      duration_ms: number;
+      /** Size Bytes */
+      size_bytes: number;
+      video: components['schemas']['VideoOut'] | null;
+      audio: components['schemas']['AudioOut'] | null;
+    };
+    /** ProbeRequest */
+    ProbeRequest: {
+      /** Path */
+      path: string;
+    };
+    /** ProbeResponse */
+    ProbeResponse: {
+      info: components['schemas']['MediaInfoOut'];
+      /** Issues */
+      issues: components['schemas']['IssueOut'][];
+    };
     /** ResetUserRequest */
     ResetUserRequest: {
       /**
@@ -326,6 +448,11 @@ export interface components {
       /** Needs Admin */
       needs_admin: boolean;
     };
+    /**
+     * Severity
+     * @enum {string}
+     */
+    Severity: 'error' | 'warning';
     /** TotpConfirmRequest */
     TotpConfirmRequest: {
       /** Code */
@@ -413,6 +540,21 @@ export interface components {
       input?: unknown;
       /** Context */
       ctx?: Record<string, never>;
+    };
+    /** VideoOut */
+    VideoOut: {
+      /** Codec */
+      codec: string;
+      /** Width */
+      width: number;
+      /** Height */
+      height: number;
+      /** Rotation Deg */
+      rotation_deg: number;
+      /** Fps */
+      fps: number | null;
+      /** Is Vfr */
+      is_vfr: boolean;
     };
   };
   responses: never;
@@ -852,6 +994,76 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['UserAdminOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  probe_media_media_probe_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-RW-Session'?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProbeRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProbeResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  create_job_jobs_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-RW-Session'?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateJobRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CreatedJobOut'];
         };
       };
       /** @description Validation Error */

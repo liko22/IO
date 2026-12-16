@@ -329,9 +329,23 @@ A pure function `validate(info, path) -> list[ValidationIssue]` (error/warning, 
   - **`docs/INPUT_SPEC.md`** is the "założenia formatowe/parametryczne" deliverable. A test fails if a rule code is missing from it.
   - Classification is in `container_kind`.
 
-#### [ ] E5.3 Import API · P0 · deps: E5.2, E3.4
+#### [x] E5.3 Import API · P0 · deps: E5.2, E3.4
 `POST /media/probe {path}` → `{info, issues}` (read-only, nothing stored). `POST /jobs {path, settings}` re-probes and re-validates (never trusts the client), creates a `jobs` row, and enqueues it (E6.3). Settings: `faces: bool`, `audio_pii: bool`, `reporter_ids: [..]`, `language: auto|pl|en`. Paths must be absolute, exist, and be regular files. Symlinks are resolved and checked.
-- [ ] Tests: valid file → job created. Invalid file → 422 with codes. A path to a directory or a missing file → a proper code. OPERATOR may create jobs (RBAC).
+- [x] Tests: valid file → job created. Invalid file → 422 with codes. A path to a directory or a missing file → a proper code. OPERATOR may create jobs (RBAC).
+  *(`tests/integration/test_import_api.py` (27 tests) and `tests/unit/test_intake.py`. Every role creates jobs. Directory, missing file and relative path each get their own code. The path never shows up in a response or a log. Links are tested with directory junctions, because creating symlinks needs Developer Mode or admin. The 3 symlink tests skip on this machine and run where symlinks are allowed, e.g. CI. Mutations caught: dropping the regular-file check, the re-validation, or the reporter-embedding check.)*
+- Decisions (user, 16.12):
+  - an invalid file → 422 `MEDIA_VALIDATION_FAILED {issues: [{severity, code, params}]}`;
+  - faces and speech PII both off → 422 `JOB_NOTHING_TO_DO`;
+  - every `reporter_ids` entry must exist (`REPORTER_NOT_FOUND`) and have ≥1 embedding (`REPORTER_NOT_READY`);
+  - UNC paths are allowed.
+- Assumed — confirm:
+  - an MP3 job needs speech PII on, since faces do nothing there;
+  - reporter IDs are checked only when faces are blurred;
+  - settings defaults: faces on, speech PII on, no reporters, language `auto`.
+- Notes for E6.3:
+  - **Enqueueing** = a QUEUED `jobs` row (`pipeline/jobs.py:create_job`). The runner picks QUEUED rows up at startup and after each create.
+  - **`source_path`** is the resolved path. Re-check it with `media.intake.resolve_source` before opening: the file may have moved since.
+  - **`settings_json`** holds `{audio_pii, faces, language, reporter_ids}` (sorted).
 
 #### [ ] E5.4 UI: import screen · P0 · deps: E5.3, E1.2
 "Nowe zadanie": choose a file (native dialog via preload, filters `*.mp4;*.mov;*.mp3`, plus drag-and-drop), probe summary (format, codec, resolution, fps, duration in Polish formatting), errors/warnings listed with icon + text (not colour alone), settings form (Twarze, Dane wrażliwe w mowie, reporter multi-select, language), start button disabled while errors exist.

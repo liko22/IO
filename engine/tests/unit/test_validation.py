@@ -370,6 +370,9 @@ def test_input_spec_documents_every_rule_code() -> None:
     documented = set(re.findall(r"`(MEDIA_[A-Z_]+)`", doc))
     used = {rule.code.value for rule in INPUT_RULES}
     assert used <= documented, used - documented
-    assert {
-        c.value for c in ErrorCode if c.value.startswith("MEDIA_") and c is not E.MEDIA_UNREADABLE
-    } == used
+    # The other MEDIA_ codes come from reading the file (probe) or the path checks (E5.3, intake),
+    # not from a rule. They are documented too.
+    intake = {E.MEDIA_UNREADABLE, E.MEDIA_PATH_INVALID, E.MEDIA_FILE_NOT_FOUND, E.MEDIA_NOT_A_FILE}
+    intake_codes = {c.value for c in intake | {E.MEDIA_VALIDATION_FAILED}}
+    assert intake_codes <= documented, intake_codes - documented
+    assert {c.value for c in ErrorCode if c.value.startswith("MEDIA_")} == used | intake_codes

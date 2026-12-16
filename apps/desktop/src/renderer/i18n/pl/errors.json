@@ -52,5 +52,12 @@
   "MEDIA_AUDIO_PARAMS_UNSUPPORTED": "Nieobsługiwane parametry dźwięku MP3 ({{sample_rate, number}} Hz, kanały: {{channels}}). Obsługiwane jest próbkowanie 16–48 kHz, mono lub stereo.",
   "MEDIA_DURATION_TOO_SHORT": "Plik trwa {{actual}} – minimalna długość to {{min}}.",
   "MEDIA_DURATION_TOO_LONG": "Plik trwa {{actual}} – maksymalna długość to {{max}}.",
-  "MEDIA_FILE_TOO_LARGE": "Plik ma {{actual}} – maksymalny rozmiar to {{max}}."
+  "MEDIA_FILE_TOO_LARGE": "Plik ma {{actual}} – maksymalny rozmiar to {{max}}.",
+  "MEDIA_PATH_INVALID": "Nieprawidłowa ścieżka pliku. Wybierz plik w oknie wyboru plików.",
+  "MEDIA_FILE_NOT_FOUND": "Nie znaleziono pliku. Mógł zostać przeniesiony lub usunięty.",
+  "MEDIA_NOT_A_FILE": "Wskazana ścieżka nie jest plikiem (np. jest folderem).",
+  "MEDIA_VALIDATION_FAILED": "Plik nie spełnia wymagań i nie może zostać przetworzony.",
+  "JOB_NOTHING_TO_DO": "Wybierz, co ma zostać zamaskowane: twarze lub dane wrażliwe w mowie. W pliku MP3 można maskować tylko dane w mowie.",
+  "REPORTER_NOT_FOUND": "Wybrany reporter (nr {{id}}) nie istnieje. Odśwież listę reporterów.",
+  "REPORTER_NOT_READY": "Wybrany reporter (nr {{id}}) nie ma jeszcze zdjęcia referencyjnego, więc nie może zostać wykluczony z rozmycia."
 }

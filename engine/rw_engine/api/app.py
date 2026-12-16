@@ -14,7 +14,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.cors import CORSMiddleware
 
 from rw_engine import __version__
-from rw_engine.api import admin_users, auth, setup, totp
+from rw_engine.api import admin_users, auth, jobs, media, setup, totp
 from rw_engine.api.middleware import BodySizeLimitMiddleware, TokenAuthMiddleware
 from rw_engine.auth.lockout import LockoutPolicy
 from rw_engine.auth.passwords import PasswordHasher
@@ -30,7 +30,7 @@ from rw_engine.storage.db import open_database
 log = logging.getLogger(__name__)
 
 #: Every router the app serves. Register new routers here: the RBAC test walks this list.
-ROUTERS = (setup.router, auth.router, totp.router, admin_users.router)
+ROUTERS = (setup.router, auth.router, totp.router, admin_users.router, media.router, jobs.router)
 
 
 class HealthResponse(BaseModel):

@@ -44,6 +44,32 @@ All issues are reported together, so the user sees everything that's wrong at on
 exception: a file whose container is unsupported is checked only for size and duration, because
 the other rules assume a known container.
 
+## Choosing the file and starting a job (E5.3)
+
+Before any rule above runs, the path the UI sends must lead to a real file:
+
+| Check | Code |
+|---|---|
+| The path is absolute and well-formed | `MEDIA_PATH_INVALID` |
+| It exists, after symlinks and junctions are resolved | `MEDIA_FILE_NOT_FOUND` |
+| It is a regular file (not a folder) | `MEDIA_NOT_A_FILE` |
+| FFmpeg can read it | `MEDIA_UNREADABLE` |
+
+Network (UNC) paths are allowed (user 16.12).
+
+- **`POST /media/probe {path}`** answers 200 with `{info, issues}`, even when the issues are
+  errors, so the UI can list them. Nothing is stored.
+- **`POST /jobs {path, settings}`** checks everything again, because the client is never trusted:
+  - Any error-level issue → 422 `MEDIA_VALIDATION_FAILED`, with `params.issues` listing every
+    issue as `{severity, code, params}`.
+  - **Something to do** (user 16.12): at least one of faces or speech PII must be on. Otherwise
+    the job is refused with `JOB_NOTHING_TO_DO`. An MP3 has no faces, so it needs speech PII on
+    (*assumed — confirm*).
+  - **Reporters** excluded from blurring must exist (`REPORTER_NOT_FOUND`) and have at least one
+    reference photo (`REPORTER_NOT_READY`) (user 16.12, D7). They are checked only when faces are
+    blurred.
+  - On success: 201 with the job and its warnings.
+
 ## How the checks work
 
 - **Container by content, not by name.**
