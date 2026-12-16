@@ -120,3 +120,14 @@ fieldset.field {
   padding: 0 1.5rem 1rem;
   font-size: 0.875rem;
 }
+
+.qr {
+  width: 14rem;
+  height: 14rem;
+}
+
+.manual-key,
+.recovery-codes code {
+  font-size: 1.125rem;
+  letter-spacing: 0.05em;
+}

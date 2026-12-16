@@ -51,6 +51,7 @@ Rows marked **NON-COMMERCIAL** must be replaced before any commercial use (TODO.
 | *dev:* eslint, typescript-eslint, eslint-plugin-jsx-a11y, eslint-plugin-react-hooks, prettier | see lockfile | MIT | lint/format |
 | *dev:* vitest, jsdom, @testing-library/* | see lockfile | MIT | unit tests |
 | *dev:* @playwright/test | 1.66 | Apache-2.0 | E2E |
+| *dev:* otpauth | 9.6.0 | MIT | E2E only: computes TOTP codes from the manual key (E4.4) |
 | *dev:* openapi-typescript | 7.13.0 | MIT | `pnpm gen:api`: engine OpenAPI → `lib/api/schema.d.ts` (declares a TS ^5 peer; works with 6.0, checked by the freshness check) |
 
 ## Bundled data

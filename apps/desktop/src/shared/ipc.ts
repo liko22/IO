@@ -10,6 +10,8 @@ export const IpcChannel = {
   engineStatusChanged: 'engine:status-changed',
   engineRetry: 'engine:retry',
   dialogOpenFile: 'dialog:open-file',
+  dialogSaveText: 'dialog:save-text',
+  clipboardWriteText: 'clipboard:write-text',
 } as const;
 
 export const AppInfoSchema = z.object({
@@ -50,6 +52,34 @@ export type OpenFileRequest = z.infer<typeof OpenFileRequestSchema>;
 export const OpenFileResultSchema = z.strictObject({ path: z.string().min(1) }).nullable();
 export type OpenFileResult = z.infer<typeof OpenFileResultSchema>;
 
+/** Text files the renderer may save; the extension per kind lives only in main (dialogs.ts). */
+export const SaveKindSchema = z.enum(['recoveryCodes']);
+export type SaveKind = z.infer<typeof SaveKindSchema>;
+
+/** Small texts only (recovery codes, a TOTP key): nothing big or binary crosses this bridge. */
+export const MAX_IPC_TEXT = 4096;
+
+export const SaveTextRequestSchema = z.strictObject({
+  kind: SaveKindSchema,
+  title: z.string().min(1).max(200),
+  filterName: z.string().min(1).max(200),
+  /** A bare suggested file name; the folder is the user's choice in the dialog. */
+  defaultName: z
+    .string()
+    .min(1)
+    .max(100)
+    .regex(/^[^\\/:*?"<>|]+$/),
+  content: z.string().min(1).max(MAX_IPC_TEXT),
+});
+export type SaveTextRequest = z.infer<typeof SaveTextRequestSchema>;
+
+/** Where the file was written, or `null` when the user cancelled. */
+export const SaveTextResultSchema = OpenFileResultSchema;
+export type SaveTextResult = OpenFileResult;
+
+export const ClipboardWriteSchema = z.strictObject({ text: z.string().max(MAX_IPC_TEXT) });
+export type ClipboardWrite = z.infer<typeof ClipboardWriteSchema>;
+
 /** The API the preload exposes as `window.rw`. Keep it minimal. */
 export interface RwApi {
   appInfo(): Promise<AppInfo>;
@@ -62,5 +92,11 @@ export interface RwApi {
   dialog: {
     /** Native "open file" dialog limited to the extensions of `kind`. */
     openFile(request: OpenFileRequest): Promise<OpenFileResult>;
+    /** Native "save as" dialog; main writes `content` (UTF-8) to the chosen file. */
+    saveText(request: SaveTextRequest): Promise<SaveTextResult>;
+  };
+  clipboard: {
+    /** Plain-text clipboard write, done by main (the renderer has no clipboard permission). */
+    writeText(request: ClipboardWrite): Promise<void>;
   };
 }

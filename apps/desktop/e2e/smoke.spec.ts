@@ -56,7 +56,7 @@ test('app starts hardened, in Polish, talks to the engine, survives an engine cr
     expect(surface).toEqual({
       require: 'undefined',
       process: 'undefined',
-      rwKeys: ['appInfo', 'dialog', 'engine'],
+      rwKeys: ['appInfo', 'clipboard', 'dialog', 'engine'],
     });
 
     const csp = await page

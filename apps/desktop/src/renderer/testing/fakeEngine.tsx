@@ -6,7 +6,7 @@ import { render, screen } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 
-import type { EngineStatus } from '../../shared/ipc';
+import type { EngineStatus, RwApi } from '../../shared/ipc';
 import { App } from '../app/App';
 import { routes } from '../app/routes';
 import { useSession, type LoginNext, type Role } from '../features/auth/session';
@@ -63,6 +63,10 @@ export function fakeEngine(handlers: Record<string, Handler> = {}) {
     return handler(request);
   });
   vi.stubGlobal('fetch', fetchMock);
+  const bridge = {
+    saveText: vi.fn<RwApi['dialog']['saveText']>().mockResolvedValue(null),
+    writeText: vi.fn<RwApi['clipboard']['writeText']>().mockResolvedValue(undefined),
+  };
   Object.defineProperty(window, 'rw', {
     configurable: true,
     value: {
@@ -72,11 +76,11 @@ export function fakeEngine(handlers: Record<string, Handler> = {}) {
         onStatus: () => () => undefined,
         retry: vi.fn(),
       },
-      dialog: { openFile: vi.fn(), saveText: vi.fn() },
-      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+      dialog: { openFile: vi.fn(), saveText: bridge.saveText },
+      clipboard: { writeText: bridge.writeText },
     },
   });
-  return { requests, unhandled, fetchMock };
+  return { requests, unhandled, fetchMock, bridge };
 }
 
 export const USER = { id: 7, login: 'jan', displayName: 'Jan Nowak' };

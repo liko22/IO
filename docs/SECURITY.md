@@ -81,6 +81,25 @@ only hides what a user can't do.
   - The new password must follow the policy and differ from the current one.
   - On success all other sessions of the user end.
 
+## Desktop client (E3.6, E4.4)
+
+- **The session lives in memory only** (Zustand, never persisted), together with its stage.
+  - The app opens only for a FULL session. A login that has passed only the password is held on
+    its step screen: password change, TOTP setup or TOTP code.
+  - "Wyloguj" and "Anuluj logowanie" end the session in the engine (`POST /auth/logout`).
+  - Any 401 drops the session in the client.
+- **The TOTP QR** is shown as an `<img>` with a `data:` URL, so the engine's SVG markup is never
+  inserted into the DOM. An SVG loaded as an image can't run script.
+- **Recovery codes** exist only in the enrollment screen's component state.
+  - The user must tick "Zapisałem kody" before the app opens.
+  - "Kopiuj" and "Zapisz do pliku…" go through two IPC calls in the Electron main process:
+    - `clipboard:write-text` (≤ 4 KB). The renderer has no clipboard permission: every permission
+      check is denied.
+    - `dialog:save-text`. The renderer sends a file kind, a bare suggested name and ≤ 4 KB of
+      text. Main fixes the extension (`.txt`), shows the native save dialog and writes only to
+      the path the user picked.
+  - Both IPC payloads are strict zod schemas, and the sender frame is checked.
+
 ## Roles and permissions (E3.4)
 
 Three roles (D8). Every route except the public ones declares exactly one permission with

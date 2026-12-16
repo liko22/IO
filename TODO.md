@@ -230,11 +230,11 @@ ADMIN only: `GET /admin/users`, `POST /admin/users {login, display_name, role, t
   - A wrong current password is a 422 field error (never 401, which would log the client out).
 - Rules: temporary passwords follow the policy. A reset clears TOTP, recovery codes and the lock, and ends sessions. Deactivation ends sessions. A password change ends the user's other sessions.
 
-#### [~] E3.6 UI: first-run wizard, login, users, my account · P0 · deps: E1.2, E3.5, E4.2
+#### [x] E3.6 UI: first-run wizard, login, users, my account · P0 · deps: E1.2, E3.5, E4.2
 Screens: first-run "Utwórz konto administratora", login, forced password change, users list (Table) with a create dialog, edit role, deactivate, reset, and "Moje konto" (change password). Polish validation messages tied to their fields (`aria-describedby`), and the lockout message shows the remaining time.
-- [ ] Playwright: first run → admin created → TOTP (E4.4) → create an OPERATOR → log out → OPERATOR logs in and **does not** see "Użytkownicy".
-- [ ] Playwright: once logged in, the nav items (Import / Zadania, Reporterzy, Użytkownicy for ADMIN, Moje konto, Wyloguj) are reached in order with Tab. *(moved here from E1.2)*
-- Note: done together with E4.4 on `t/E3.6-E4.4-auth-ui`, one commit per task (agreed). Both E2E flows need the TOTP screens, so they are ticked in the E4.4 commit.
+- [x] Playwright: first run → admin created → TOTP (E4.4) → create an OPERATOR → log out → OPERATOR logs in and **does not** see "Użytkownicy". *(`e2e/auth.spec.ts` on the real engine. The OPERATOR also goes through the forced password change and TOTP setup. Afterwards the admin logs in again with a TOTP code.)*
+- [x] Playwright: once logged in, the nav items (Import / Zadania, Reporterzy, Użytkownicy for ADMIN, Moje konto, Wyloguj) are reached in order with Tab. *(moved here from E1.2; checked in `e2e/auth.spec.ts` after the admin's first login)*
+- Note: done together with E4.4 on `t/E3.6-E4.4-auth-ui`, one commit per task (agreed). Both E2E flows need the TOTP screens, so they were ticked in the E4.4 commit.
 - Notes:
   - The session store now holds a `stage` (`PASSWORD_OK`/`FULL`) and `next`. `RequireAuth` lets only FULL sessions in, and `RequireStep` holds a pending login at `/login/password` or `/login/totp-setup|verify`.
   - Form errors go through `lib/api/forms.ts` `describeError`. `AUTH_LOCKED` shows the wait as "2 min 5 s".
@@ -273,10 +273,14 @@ Screens: first-run "Utwórz konto administratora", login, forced password change
 - **Security fix (affects E3.3):** a correct password no longer resets the failure counter; only a full login does (TOTP, recovery code, or the first enrollment confirm). Before, someone who knew the password could log in again after every 4 wrong TOTP codes and guess without limit. A test shows this, and fails if the old reset comes back. E3.3's unlock test was updated and a re-lock test added.
 - Note for E4.4: `/auth/totp/verify` returns `recovery_codes_left`; warn when it gets low.
 
-#### [ ] E4.4 UI: enrollment + verification · P0 · deps: E4.2, E1.2
+#### [x] E4.4 UI: enrollment + verification · P0 · deps: E4.2, E1.2
 Enrollment screen: QR image (inline SVG, `role="img"`, Polish `aria-label`), the manual key grouped in 4-character blocks with a copy button, a 6-digit input (`inputmode="numeric"`, `autocomplete="one-time-code"`), then the recovery-codes screen (copy/save to a .txt file via the native dialog, and "Zapisałem kody" confirmation required). Verification screen with a "Użyj kodu zapasowego" toggle.
-- [ ] Playwright: enrollment completed using codes computed with `otpauth` from the manual key.
-- [ ] **(needs human)** The QR scans in Google/Microsoft Authenticator on a real phone, the shown code logs in, and the account label reads "RW Anonimizator (login)".
+- [x] Playwright: enrollment completed using codes computed with `otpauth` from the manual key. *(two enrollments plus a TOTP verify login. The recovery codes are saved through a stubbed native dialog and the file is checked on disk; the clipboard copy is checked through main.)*
+- [ ] **(needs human)** The QR scans in Google/Microsoft Authenticator on a real phone, the shown code logs in, and the account label reads "RW Anonimizator (login)". *(Partly verified by the agent: a screenshot of the real enrollment screen decodes with zxing-cpp to `otpauth://totp/RW%20Anonimizator:admin?…&issuer=RW%20Anonimizator`.)*
+- Notes:
+  - **Deviation from the spec:** the QR is an `<img>` with a `data:` URL, not inline SVG, so no engine markup is ever inserted into the DOM; it has a Polish `alt`. segno's inline SVG has no `xmlns`, so the renderer adds it (`svgDataUrl`). Without it the image doesn't render, which the E2E caught.
+  - New IPC: `clipboard:write-text` and `dialog:save-text` (main picks `.txt`; ≤ 4 KB, strict schemas). See SECURITY.md.
+  - The verify screen warns when ≤ 3 recovery codes are left, before opening the app.
 
 ### E5 — Import, validation, reporter data (milestone item 2)
 
