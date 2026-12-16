@@ -36,15 +36,16 @@ test('app starts hardened, in Polish, talks to the engine, survives an engine cr
     });
     await expect(page.getByText(/^Wersja \d+\.\d+\.\d+$/)).toBeVisible();
 
-    // Logged-out start lands on the login screen (E1.2); the skip link is first in Tab order.
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Logowanie');
-    expect(new URL(page.url()).hash).toBe('#/login');
+    // A fresh install (no users) lands on the first-run screen (E3.6); the skip link is first
+    // in Tab order.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Utwórz konto administratora');
+    expect(new URL(page.url()).hash).toBe('#/setup');
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Przejdź do treści' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('main')).toBeFocused();
-    expect(new URL(page.url()).hash).toBe('#/login');
+    expect(new URL(page.url()).hash).toBe('#/setup');
 
     // Renderer has no Node.js, and the preload bridge exposes only the typed API.
     const surface = await page.evaluate(() => ({

@@ -9,5 +9,8 @@ export default defineConfig({
     // Renderer tests opt into jsdom with a `// @vitest-environment jsdom` docblock.
     environment: 'node',
     setupFiles: ['./vitest.setup.ts', './src/renderer/test-setup.ts'],
+    // Files run in parallel next to tests that spawn real engines; under that load a rendered
+    // flow can take seconds. Timeouts bound hangs, they don't measure speed.
+    testTimeout: 20_000,
   },
 });

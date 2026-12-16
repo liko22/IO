@@ -2,16 +2,21 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 import { LOCALE } from './format';
+import account from './pl/account.json';
+import auth from './pl/auth.json';
 import common from './pl/common.json';
 import components from './pl/components.json';
 import errors from './pl/errors.json';
 import nav from './pl/nav.json';
 import pages from './pl/pages.json';
+import users from './pl/users.json';
 
 export { LOCALE } from './format';
 
 export const defaultNS = 'common';
-export const resources = { pl: { common, components, errors, nav, pages } } as const;
+export const resources = {
+  pl: { account, auth, common, components, errors, nav, pages, users },
+} as const;
 export const namespaces = Object.keys(resources.pl) as (keyof (typeof resources)['pl'])[];
 
 /**

@@ -32,3 +32,14 @@ export function formatDate(value: Date | number): string {
 export function formatDateTime(value: Date | number): string {
   return dateTimeFormat.format(value);
 }
+
+/** A wait in seconds, rounded up: 45 → "45 s", 125 → "2 min 5 s", 1800 → "30 min". */
+export function formatDuration(seconds: number): string {
+  const total = Math.max(1, Math.ceil(seconds));
+  const minutes = Math.floor(total / 60);
+  const rest = total % 60;
+  if (minutes === 0) return `${formatNumber(rest)} s`;
+  return rest === 0
+    ? `${formatNumber(minutes)} min`
+    : `${formatNumber(minutes)} min ${formatNumber(rest)} s`;
+}

@@ -230,10 +230,17 @@ ADMIN only: `GET /admin/users`, `POST /admin/users {login, display_name, role, t
   - A wrong current password is a 422 field error (never 401, which would log the client out).
 - Rules: temporary passwords follow the policy. A reset clears TOTP, recovery codes and the lock, and ends sessions. Deactivation ends sessions. A password change ends the user's other sessions.
 
-#### [ ] E3.6 UI: first-run wizard, login, users, my account · P0 · deps: E1.2, E3.5, E4.2
+#### [~] E3.6 UI: first-run wizard, login, users, my account · P0 · deps: E1.2, E3.5, E4.2
 Screens: first-run "Utwórz konto administratora", login, forced password change, users list (Table) with a create dialog, edit role, deactivate, reset, and "Moje konto" (change password). Polish validation messages tied to their fields (`aria-describedby`), and the lockout message shows the remaining time.
 - [ ] Playwright: first run → admin created → TOTP (E4.4) → create an OPERATOR → log out → OPERATOR logs in and **does not** see "Użytkownicy".
 - [ ] Playwright: once logged in, the nav items (Import / Zadania, Reporterzy, Użytkownicy for ADMIN, Moje konto, Wyloguj) are reached in order with Tab. *(moved here from E1.2)*
+- Note: done together with E4.4 on `t/E3.6-E4.4-auth-ui`, one commit per task (agreed). Both E2E flows need the TOTP screens, so they are ticked in the E4.4 commit.
+- Notes:
+  - The session store now holds a `stage` (`PASSWORD_OK`/`FULL`) and `next`. `RequireAuth` lets only FULL sessions in, and `RequireStep` holds a pending login at `/login/password` or `/login/totp-setup|verify`.
+  - Form errors go through `lib/api/forms.ts` `describeError`. `AUTH_LOCKED` shows the wait as "2 min 5 s".
+  - The engine and app versions moved to a footer.
+  - `styles.css` is ~120 lines (table and modal layout), above the ~80 guide.
+  - Vitest's `testTimeout` is 20 s and Testing Library's `findBy` timeout is 5 s. Under parallel load, the supervisor tests hit the default 5 s test timeout even though their own wait is 15 s.
 
 ### E4 — 2FA TOTP (milestone item 5)
 

@@ -1,9 +1,12 @@
+import { useQuery } from '@tanstack/react-query';
 import type { MouseEvent } from 'react';
 import { Button, Link, RouterProvider as AriaRouterProvider } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useHref, useLocation, useNavigate, type NavigateOptions } from 'react-router';
 
+import { useLogout } from '../features/auth/api';
 import { useSession, type Role } from '../features/auth/session';
+import { useHealth } from '../lib/api/health';
 
 declare module 'react-aria-components' {
   interface RouterConfig {
@@ -37,12 +40,13 @@ export function Layout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const session = useSession((s) => s.session);
-  const clear = useSession((s) => s.clear);
+  const full = session?.stage === 'FULL' ? session : null;
+  const logout = useLogout();
+  const health = useHealth();
+  const appInfo = useQuery({ queryKey: ['appInfo'], queryFn: () => window.rw.appInfo() });
 
-  const logout = (): void => {
-    // The engine-side logout (POST /auth/logout) is added with E3.3.
-    clear();
-    void navigate('/login', { replace: true });
+  const onLogout = (): void => {
+    void logout().then(() => navigate('/login', { replace: true }));
   };
 
   return (
@@ -52,19 +56,19 @@ export function Layout() {
       </a>
       <header className="app-header">
         <p className="app-name">{t('common:appName')}</p>
-        {session && (
+        {full && (
           <p>
             {t('loggedInAs', {
-              name: session.user.displayName,
-              role: t(`roles.${session.user.role}`),
+              name: full.user.displayName,
+              role: t(`roles.${full.user.role}`),
             })}
           </p>
         )}
       </header>
-      {session && (
+      {full && (
         <nav aria-label={t('label')}>
           <ul>
-            {NAV_ITEMS.filter((i) => !i.roles || i.roles.includes(session.user.role)).map((i) => (
+            {NAV_ITEMS.filter((i) => !i.roles || i.roles.includes(full.user.role)).map((i) => (
               <li key={i.href}>
                 <Link
                   href={i.href}
@@ -75,7 +79,7 @@ export function Layout() {
               </li>
             ))}
             <li>
-              <Button onPress={logout}>{t('logout')}</Button>
+              <Button onPress={onLogout}>{t('logout')}</Button>
             </li>
           </ul>
         </nav>
@@ -83,6 +87,10 @@ export function Layout() {
       <main id="main" tabIndex={-1}>
         <Outlet />
       </main>
+      <footer className="app-footer">
+        {appInfo.data && <p>{t('common:footer.version', { version: appInfo.data.version })}</p>}
+        {health.data && <p>{t('common:footer.engine', { version: health.data.version })}</p>}
+      </footer>
     </AriaRouterProvider>
   );
 }

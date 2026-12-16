@@ -1,6 +1,7 @@
 import i18n from 'i18next';
 import { z } from 'zod';
 
+import { formatDuration } from '../../i18n/format';
 import errors from '../../i18n/pl/errors.json';
 
 /** Codes produced by the client itself, next to the engine's `ErrorCode`s. */
@@ -38,8 +39,14 @@ export function errorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) return t('UNKNOWN_ERROR', { replace: { status: 0 } });
   if (!isKnown(error.code)) return t('UNKNOWN_ERROR', { replace: { status: error.status } });
   const count = error.params['count'];
+  const retryAfter = error.params['retry_after_s'];
   return t(error.code, {
-    replace: { status: error.status, ...error.params },
+    replace: {
+      status: error.status,
+      ...error.params,
+      // AUTH_LOCKED: "2 min 5 s" reads better than "125 s".
+      ...(typeof retryAfter === 'number' && { retry_after: formatDuration(retryAfter) }),
+    },
     ...(typeof count === 'number' ? { count } : {}),
   });
 }
