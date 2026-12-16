@@ -64,6 +64,7 @@
   "MEDIA_DECODE_FAILED": "Nie udało się zdekodować pliku – może być uszkodzony. Przetwarzanie przerwano, nic nie zostało zapisane.",
   "JOB_NOTHING_TO_DO": "Wybierz, co ma zostać zamaskowane: twarze lub dane wrażliwe w mowie. W pliku MP3 można maskować tylko dane w mowie.",
   "REPORTER_NOT_FOUND": "Wybrany reporter (nr {{id}}) nie istnieje. Odśwież listę reporterów.",
+  "MODELS_MISSING": "Brak plików modeli rozpoznawania twarzy lub są uszkodzone. Administrator musi je pobrać poleceniem „rw-models fetch”. Nic nie zostało zapisane.",
   "JOB_NOT_FOUND": "Nie znaleziono zadania. Mogło zostać usunięte albo nie masz do niego dostępu.",
   "JOB_NOT_CANCELLABLE": "Tego zadania nie można już anulować, bo zostało zakończone.",
   "JOB_NOT_DONE": "Wynik nie jest jeszcze gotowy – zadanie nie zostało zakończone pomyślnie.",

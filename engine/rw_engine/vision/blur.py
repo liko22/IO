@@ -3,7 +3,9 @@
 For each mask box (from E7.2's MaskTimeline):
 
 1. **Destroy detail:** the region is reduced to at most `cells` pixels on its long side (a coarse
-   mosaic), scaled back up, then Gaussian-blurred with σ ≥ `sigma_ratio` × the mask's width. The
+   mosaic) and Gaussian-blurred with σ ≥ `sigma_ratio` × the mask's width (applied at mosaic
+   resolution with σ scaled alike, which is equivalent and fast even for whole frames), then
+   scaled back up. The
    information is gone, not merely softened, so deblurring has nothing to recover.
 2. **Add noise:** Gaussian noise with σ = `noise_sigma` grey levels hides what's left of
    gradients. The noise is seeded by (seed, track id, frame index): deterministic, and
@@ -77,16 +79,24 @@ def ellipse_alpha(region: Box, extent: Box, feather: float) -> Floats:
 
 def _destroyed(patch: Image, width: float, settings: BlurSettings, rng: np.random.Generator) -> Floats:
     h, w = patch.shape[:2]
+    sigma = max(1.0, settings.sigma_ratio * width)
     scale = settings.cells / max(h, w)
     if scale < 1:
+        # Mosaic, and blur at mosaic resolution with σ scaled alike, then scale up. Equivalent to
+        # blurring the upscaled mosaic, but a σ of hundreds of pixels (a whole-frame mask) costs
+        # microseconds instead of seconds.
         small = cv2.resize(
             patch, (max(1, round(w * scale)), max(1, round(h * scale))), interpolation=cv2.INTER_AREA
         )
-        patch = np.asarray(cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR), dtype=np.uint8)
-    sigma = max(1.0, settings.sigma_ratio * width)
-    blurred = np.asarray(cv2.GaussianBlur(patch, (0, 0), sigmaX=sigma, sigmaY=sigma), dtype=np.float32)
+        small_sigma = sigma * scale
+        small = cv2.GaussianBlur(
+            small, (0, 0), sigmaX=small_sigma, sigmaY=small_sigma, borderType=cv2.BORDER_REFLECT
+        )
+        blurred = np.asarray(cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR), dtype=np.float32)
+    else:
+        blurred = np.asarray(cv2.GaussianBlur(patch, (0, 0), sigmaX=sigma, sigmaY=sigma), dtype=np.float32)
     if settings.noise_sigma > 0:
-        blurred += rng.normal(0.0, settings.noise_sigma, blurred.shape).astype(np.float32)
+        blurred += rng.standard_normal(blurred.shape, dtype=np.float32) * np.float32(settings.noise_sigma)
     return blurred
 
 
@@ -112,3 +122,20 @@ def blur_faces(
         mixed = original.astype(np.float32) + alpha * (destroyed - original.astype(np.float32))
         out[y1:y2, x1:x2] = np.clip(np.rint(mixed), 0, 255).astype(np.uint8)
     return out
+
+
+#: A whole-frame mask's ellipse is inscribed in the frame scaled by this factor around its centre.
+#: The frame's corners lie at relative radius √2/1.5 ≈ 0.94 < 1, so every pixel gets alpha 1.
+WHOLE_FRAME_EXTENT = 1.5
+
+
+def blur_whole_frame(image: Image, frame_index: int, settings: BlurSettings | None = None) -> Image:
+    """The entire frame destroyed like a face (fail closed, TODO.md E7.4): used when a frame could
+    not be analysed. Track id 0 is reserved for this, so its noise differs from any face's."""
+    height, width = image.shape[:2]
+    cx, cy = width / 2, height / 2
+    rx, ry = width * WHOLE_FRAME_EXTENT / 2, height * WHOLE_FRAME_EXTENT / 2
+    extent: Box = (cx - rx, cy - ry, cx + rx, cy + ry)
+    return blur_faces(
+        image, [TrackBox(0, (0.0, 0.0, float(width), float(height)), extent)], frame_index, settings
+    )

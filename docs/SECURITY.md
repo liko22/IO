@@ -186,6 +186,19 @@ permission like everything else.
 - **The copy is atomic:** `.part` next to the target, `fsync`, then rename. Only after it
   succeeds is the pending output deleted.
 
+## Faces in video: fail closed (E7.4)
+
+- **Detection and masking:**
+  - Faces are detected on every 2nd frame.
+  - Between detections, masks are interpolated.
+  - Each mask is held 0.5 s before a face's first detection and 0.5 s after its last.
+  - Mask boxes are larger than the face: 25 % of the width on each side, 40 % of the height above, 25 % below.
+- **A failed detection blurs whole frames** (user, 16.12.2026). If the detector raises or returns implausible output for a frame, that frame is blurred whole, and so is every frame up to the next detection on either side. Each failed detection is counted (`stats.fail_closed.video_frames`) and shown to the user.
+- **The blur destroys identity:** a mosaic of at most 12 px, then a Gaussian blur with σ ≥ 0.15 × the mask width, then noise. Tests check that after the blur:
+  - the detector finds no face;
+  - ArcFace similarity to the original is below 0.25 (measured: at most 0.05).
+- **Missing models:** if the face models are missing or corrupt, the job fails with `MODELS_MISSING` and writes no output. The engine never falls back to "no blur".
+
 ## Data at rest
 
 See [DB_SCHEMA.md](DB_SCHEMA.md):

@@ -42,7 +42,8 @@ def make_client(live_settings: Settings, token: str, clock: FrozenClock) -> Iter
     clients: list[TestClient] = []
 
     def make(pipeline: Pipeline | None = None) -> TestClient:
-        app = create_app(live_settings, clock=clock, pipeline=pipeline)
+        # No-op analysis unless a test plugs stages in: the fast suite runs without model weights.
+        app = create_app(live_settings, clock=clock, pipeline=pipeline or Pipeline())
         client = TestClient(app, headers={"Authorization": f"Bearer {token}"})
         clients.append(client)
         return client

@@ -35,6 +35,7 @@ from rw_engine.config import Settings
 from rw_engine.enums import JobStage, JobStatus
 from rw_engine.errors import EngineError, ErrorCode, JobCancelled
 from rw_engine.pipeline.events import EventHub, JobEvent
+from rw_engine.pipeline.faces import FACE_MASKED_MS, FACE_TRACKS, FULLY_MASKED_FRAMES, MASKED_TRACKS
 from rw_engine.pipeline.jobs import JobSettings, load_summary
 from rw_engine.pipeline.progress import Throttle, overall
 from rw_engine.pipeline.stages import (
@@ -66,6 +67,12 @@ def _stats_json(ctx: StageContext) -> str:
             "fail_closed": {
                 "video_frames": ctx.stats[FAIL_CLOSED_VIDEO_FRAMES],
                 "audio_segments": ctx.stats[FAIL_CLOSED_AUDIO_SEGMENTS],
+            },
+            "faces": {
+                "tracks": ctx.stats[FACE_TRACKS],
+                "masked_tracks": ctx.stats[MASKED_TRACKS],
+                "masked_ms": ctx.stats[FACE_MASKED_MS],
+                "fully_masked_frames": ctx.stats[FULLY_MASKED_FRAMES],
             },
             "warnings": [w.code.value for w in ctx.warnings],
         },

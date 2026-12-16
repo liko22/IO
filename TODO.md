@@ -522,10 +522,30 @@ List of reporters (name, number of photos, "gotowy" status), add/rename/delete, 
   - **`TrackBox.extent`** (unclipped) shapes the ellipse, and `box` is the pixel region. A whole-frame fail-closed mask can reuse it with `extent` = the frame scaled ×1.5, so the ellipse covers the corners.
   - **The soft edge lies outside the ellipse.** With E7.2's expansion, the detector's face box always sits at full strength.
 
-#### [ ] E7.4 Face stage + fail-closed · P0 · deps: E7.3, E6.3
+#### [x] E7.4 Face stage + fail-closed · P0 · deps: E7.3, E6.3
 `pipeline/stages/faces.py`: decode → detect/track → blur (skipping tracks marked reporter, see E8.2) → frames to the encoder. If the detector raises or returns invalid output on a frame → **blur the whole frame**, `stats.fail_closed_frames += 1`. Stats: unique face tracks, masked tracks, and seconds of exposure masked.
-- [ ] Integration test: a fixture with a pasted face → the output has a blurred region where the face was (the detector finds nothing in the output).
-- [ ] Test: a stub detector that throws on frame 10 → frame 10 is fully blurred in the output, and the counter equals 1.
+- [x] Integration test: a fixture with a pasted face → the output has a blurred region where the face was (the detector finds nothing in the output).
+- [x] Test: a stub detector that throws on frame 10 → frame 10 is fully blurred in the output, and the counter equals 1.
+  *`tests/integration/test_faces_stage_models.py` (`models`): a 2 s 720p clip with a real portrait runs through the app's **default** pipeline. The source has a detectable face on every frame. In the output, the highest SCRFD score on any of the 50 frames is **0.000**. Stats: 1 track, ~2 s masked, 0 fail-closed.*
+
+  *`tests/integration/test_faces_stage.py` (fast suite, stub detector, through the runner):*
+  - *a stub throwing on frame 10 leaves frames 9, 10 and 11 destroyed (fine-detail correlation with the input < 0.1) while frames 0, 8, 12 and 20 are kept (> 0.9); `fail_closed.video_frames == 1`, `fully_masked_frames == 3`;*
+  - *a NaN box fails closed the same way;*
+  - *a fixed box is blurred while the rest of the frame stays at codec noise;*
+  - *missing models → FAILED `MODELS_MISSING` with no output;*
+  - *faces off → the stage never runs;*
+  - *the app's default pipeline is the face stage.*
+
+  *Unit tests: the neighbour rule, output validation, whole-frame blur. Mutations caught: no neighbours, a swallowed failure, no validation, the default not wired, no whole-frame blur.)*
+- Decisions (user, 16.12):
+  - **Neighbour frames:** a failed detection also blurs whole the frames up to the next detection on either side. The fail-closed counter counts failed detections; `faces.fully_masked_frames` counts the frames blurred whole.
+  - **The real face stage is the app's default now.** Models load on the first face job. Tests that run jobs without weights pass `Pipeline()`.
+- Changes made here:
+  - **File placement:** the stage is `pipeline/faces.py`, not `pipeline/stages/faces.py`, because `stages.py` is a module.
+  - **E7.3's blur is faster:** the Gaussian now runs at mosaic resolution with σ scaled alike, then the result is scaled up. A whole-frame σ of ~300 px took seconds per frame before; a whole 1080p frame now takes ~0.2 s. De-identification was re-measured and still holds: cosine ≤ 0.053, no detections.
+- Notes for E8.2 and E6.4:
+  - **E8.2:** fill `FaceStage.exempt_track_ids` (reporter tracks) before the mask is built. `face_masked_tracks` then excludes them. Exempt tracks are never blurred, so match them conservatively (D7).
+  - **E6.4:** `stats.faces` has `tracks`, `masked_tracks`, `masked_ms` and `fully_masked_frames`; `stats.fail_closed.video_frames` counts failed detections. Example text: "Zamaskowano 3 twarze".
 
 #### [ ] E7.5 Face embedder (ArcFace) · P0 · deps: E7.1
 `vision/face_embedder.py` implementing `FaceEmbedder`: 5-point similarity alignment to the standard 112×112 ArcFace template, `w600k_r50.onnx`, L2-normalized 512-d output. Quality score = detection score × size factor × sharpness.
@@ -611,5 +631,6 @@ Update `docs/DEVIATIONS.md` (what's done, what was simplified and why: D13, D14,
 - **B20** Default data dir `%LOCALAPPDATA%\RWAnonimizator` is also used by the io-projekt2 reference app on this machine (its `rw.db` + `vault/`). Running both would make this app refuse to start with `DB_KEY_MISSING` (fail closed, nothing is overwritten). Decide whether to rename the folder (e.g. `RWAnonimizator2`) or document it.
 - **B23** Small-face recall: every frame is letterboxed to 640 px, so a 1080p frame is scaled to ⅓ and faces under ~30 px (crowds, wide shots) can be missed. Options: tiling (with B14), a larger `RW_FACE_DET_INPUT` (e.g. 960/1280, ~2–4× slower), or a second pass on the upper part of the frame. Measure the recall on a crowd fixture first.
 - **B24** Detector speed: tune `RW_ONNX_INTRA_OP_THREADS` per machine (8 was 25 % faster than ORT's default here), and consider batching frames or an INT8-quantized SCRFD.
+- **B25** Face analysis time: the analysis pass decodes and detects on every 2nd frame (~200 ms per detection), so a 30-min 25 fps clip takes ~75 min. Options: B24 thread tuning, detecting on a downscaled stream, batching, a smaller or quantized SCRFD (accuracy must be re-checked).
 - **B22** Expiry of never-exported pending outputs in `<data_dir>/outputs` (e.g. after N days, or on logout), with a UI note. Until then they stay until exported (E6.3, user 16.12).
 - **B21** The engine fast suite takes ~64 s (AGENTS.md §7 target: < 60 s), as of E3.5 with 299 tests. In E1.3 (302 tests) it measured 105–108 s across two runs. The 3 new tests take about 2 s, so most of the rise is run-to-run variance or machine load. No single test dominates: each of ~150 API tests creates a new SQLCipher DB and runs migrations. Options: copy a pre-migrated template DB per test, or `pytest-xdist`. Do it before the media/ML tests add more. As of E6.3: 651 tests in 130 s. The job-runner tests add ~25 s; each encodes real clips and none takes more than 5 s.

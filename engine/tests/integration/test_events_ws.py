@@ -16,6 +16,7 @@ from rw_engine.config import Settings
 from rw_engine.enums import JobStatus, Role, SessionStage
 from rw_engine.pipeline.events import EventHub, JobEvent
 from rw_engine.pipeline.runner import JobRunner
+from rw_engine.pipeline.stages import Pipeline
 from tests.frozen_clock import FrozenClock
 from tests.media import MediaFixtures
 from tests.sessions_helper import login_headers, session_token
@@ -26,7 +27,7 @@ URL = "/ws/events"
 @pytest.fixture
 def live(settings: Settings, clock: FrozenClock) -> Iterator[TestClient]:
     """No default Authorization header: tokens travel as subprotocols, like from a browser."""
-    with TestClient(create_app(settings, clock=clock)) as client:
+    with TestClient(create_app(settings, clock=clock, pipeline=Pipeline())) as client:
         yield client
 
 
