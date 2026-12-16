@@ -30,7 +30,10 @@ Rows marked **NON-COMMERCIAL** must be replaced before any commercial use (TODO.
 | keyring | 25.7 | MIT | DB/field keys in Windows Credential Manager |
 | cryptography | 51.0 | Apache-2.0 OR BSD-3-Clause | AES-256-GCM field encryption, HKDF |
 | numpy | 2.5 | BSD-3-Clause | arrays (frames, audio) |
-| av (PyAV) | 19.1 | BSD-3-Clause (bindings) | FFmpeg 9.1 bindings. ⚠ **The wheel's bundled FFmpeg build includes libx264 and libx265 (GPL-2.0+)**, so the shipped binary is GPL as a whole. This applies whichever encoder is called; avoiding it needs a custom LGPL build. Open decision: TODO.md Q4. |
+| av (PyAV) | 19.1 | BSD-3-Clause (bindings) | FFmpeg 9.1 bindings. ⚠ **The wheel's bundled FFmpeg build includes libx264 and libx265 (GPL-2.0+)**, so the shipped binary is GPL as a whole. This applies whichever encoder is called; avoiding it needs a custom LGPL build. Open decision: TODO.md Q4. **Encoders used at runtime (E6.2):**
+  - video: `libx264`/`libx265` (GPL-2.0+) first, then Windows Media Foundation `h264_mf`/`hevc_mf` (part of the OS);
+  - audio: FFmpeg's native `aac` (LGPL) then `aac_mf`;
+  - MP3: `libmp3lame` (LGPL-2.0+) then `mp3_mf`. |
 | *dev:* pytest, pytest-timeout, hypothesis, httpx2, ruff, mypy | see `uv.lock` | MIT / MPL-2.0 (hypothesis) / BSD-3 (httpx2) | tests, lint, types |
 | *dev:* zxing-cpp | 3.2 | Apache-2.0 | decodes the generated QR in tests (E4.2) |
 

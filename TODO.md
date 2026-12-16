@@ -56,9 +56,9 @@ E0 (foundation) and E10 (integration + demo) are what make 1–9 demonstrable.
 ## Open questions (ask the instructor/user; don't block on them — use the assumed default)
 
 - Q1: Should the reporter's *own registered name* be exempt from beeping when spoken? (default: **no**, it gets beeped too; fail-closed)
-- Q2: Is output H.264 acceptable for H.265 input if the PyAV wheel lacks an HEVC encoder? (default: yes, logged as a warning)
+- Q2: Is output H.264 acceptable for H.265 input if the PyAV wheel lacks an HEVC encoder? (default: yes, logged as a warning) → implemented in E6.2: warning `OUTPUT_CODEC_FALLBACK`. The current wheel has `libx265` and `hevc_mf`, so it doesn't trigger here.
 - Q3: Are the input parameters in D15/E5.2 accepted? (default: yes) → the values marked *assumed — confirm* in [docs/INPUT_SPEC.md](docs/INPUT_SPEC.md)
-- Q4: The PyAV 19.1 wheel bundles an FFmpeg build **configured with GPL components (libx264/libx265)**, so the engine ships GPL code whichever encoder we call. Is that acceptable for this university project? If not, the only clean fix is a custom LGPL FFmpeg build for PyAV (costly; would go to the backlog). (default until answered: accept, and record it in LICENSES.md; for output prefer `libx264`/`libx265` for quality, falling back to `h264_mf`/`hevc_mf`; decide before E6.2)
+- Q4: The PyAV 19.1 wheel bundles an FFmpeg build **configured with GPL components (libx264/libx265)**, so the engine ships GPL code whichever encoder we call. Is that acceptable for this university project? If not, the only clean fix is a custom LGPL FFmpeg build for PyAV (costly; would go to the backlog). (default until answered: accept, and record it in LICENSES.md; for output prefer `libx264`/`libx265` for quality, falling back to `h264_mf`/`hevc_mf`; decide before E6.2) → E6.2 implemented this default order. Still open: if GPL is not acceptable, drop `libx264`/`libx265` from `VIDEO_ENCODERS` in `media/encode.py`, which leaves the MF encoders. A custom FFmpeg build is still needed for a GPL-free *binary*.
 
 ## Human-only tasks (no agent can do these)
 
@@ -379,10 +379,28 @@ List of reporters (name, number of photos, "gotowy" status), add/rename/delete, 
   - **Timestamps:** `index_entries` hold DTS, not pts (HEVC starts at -1024). The probe's VFR check uses them, which is fine because only the step spacing matters. Use demuxed packet pts for presentation times.
   - **`MEDIA_DECODE_FAILED`** is raised mid-stream; the runner must treat it as a failed job (fail closed, no partial output).
 
-#### [ ] E6.2 Encoder/muxer · P0 · deps: E6.1
+#### [x] E6.2 Encoder/muxer · P0 · deps: E6.1
 `media/encode.py`: writes the output **in the same container** as the input, with the same resolution, fps (time base preserved) and approximate bitrate. Video encoder chosen from an ordered list based on `av.codecs_available` (H.264: `libx264` → `libopenh264` → `h264_mf`; HEVC: `libx265` → `hevc_mf` → fall back to H.264 with warning `OUTPUT_CODEC_FALLBACK`, per Q2). Audio: AAC for MP4/MOV, MP3 for MP3 (`libmp3lame` or the best available). Any GPL encoder in use is logged in LICENSES.md.
-- [ ] **Round-trip test** (identity, no masks) for every valid fixture: same container, resolution, fps; duration ±1 frame; A/V start offset ≤ 40 ms.
-- [ ] Output is written to a temp file next to the target, then atomically renamed. On failure, no partial file is left.
+- [x] **Round-trip test** (identity, no masks) for every valid fixture: same container, resolution, fps; duration ±1 frame; A/V start offset ≤ 40 ms.
+- [x] Output is written to a temp file next to the target, then atomically renamed. On failure, no partial file is left.
+  *(`tests/integration/test_encode.py` (23 tests) and `tests/unit/test_encode_plan.py` (37).*
+  - *Round trip on every valid clip: container, displayed size, fps (exact for CFR, within 1 % for VFR), frame count, duration ±1 frame (MP3: ±1 codec frame), A/V start offset ≤ 40 ms; the output passes `validate`.*
+  - *Time base and pts identical, VFR included; bitrate within 0.5–2× of the plan; 5.1 audio keeps six channels.*
+  - *Atomic writes: a mid-job failure leaves no file and no `.part`; an existing target is kept; a missing folder gives `OUTPUT_WRITE_FAILED`; a wrong frame or audio shape gives `OUTPUT_ENCODE_FAILED`.*
+  - *Mutations caught: no time base, copied metadata, no cleanup, writing in place, no fallback. Found and fixed: >2-channel audio crashed (`av.AudioLayout(int)` is invalid).)*
+- [ ] Output plays correctly in Windows Media Player / VLC *(needs human: by eye and ear)*.
+- Decisions (user, 16.12):
+  - frames are written **upright with no rotation flag**;
+  - **all input metadata is stripped**: the container is created fresh, and a test proves GPS, title, date and comment are gone.
+- Assumed — confirm:
+  - an odd width or height is cropped by 1 px to even (4:2:0);
+  - the x264/x265 preset is `veryfast` (CPU only);
+  - bitrate bounds are video 0.5–100 Mbit/s and audio 96–320 kbit/s (PCM → 320 k AAC).
+- Notes for E6.3:
+  - **Plan the output:** `plan = plan_output(probe(source))`. Surface `plan.warnings` (`OUTPUT_CODEC_FALLBACK`) on the job.
+  - **Write it:** `write_media(target, plan, frames, chunks)` takes iterators (masked frames, beeped chunks) and merges them by time itself.
+  - **Exceptions keep their codes:** an EngineError raised by an input iterator (e.g. `MEDIA_DECODE_FAILED`) passes through unchanged; anything else becomes `OUTPUT_ENCODE_FAILED`.
+  - **Temp files:** the `.part` file lives next to the target and is always cleaned up.
 
 #### [ ] E6.3 Job runner + progress · P0 · deps: E6.2, E5.3
 `pipeline/runner.py`: a single worker (thread) with a FIFO queue. Stages: `PROBE → ANALYZE_VIDEO → ANALYZE_AUDIO → RENDER → DONE` (`FAILED`/`CANCELLED`). Stages are pluggable callables (face/audio stages are plugged in by E7/E9; identity until then). Progress (stage, percent, ETA) is persisted on the job and pushed over `WS /ws/events` (token-authenticated). `POST /jobs/{id}/cancel`. Each job ends with `stats_json` holding counts and the number of fail-closed events. Output goes to a job temp path. `POST /jobs/{id}/export {target_path}` (EDITOR/ADMIN) copies it to the user-chosen location, and the temp file is then deleted (D13). Temp outputs of failed or cancelled jobs are deleted.
