@@ -37,6 +37,11 @@ Rows marked **NON-COMMERCIAL** must be replaced before any commercial use (TODO.
 | onnxruntime | 1.32.0 | MIT | Runs the ONNX models (SCRFD, later ArcFace) on the CPU only (`CPUExecutionProvider`; D9). Pulls in protobuf. |
 | protobuf | 7.37.0 | BSD-3-Clause | dependency of onnxruntime |
 | opencv-python-headless | 5.1.0.95 | Apache-2.0 | Image resize (letterbox, E7.1); later blur (E7.3), face alignment (E7.5) and sharpness (E5.5). The headless wheel has no GUI; it bundles FFmpeg (LGPL), which we don't call (PyAV does the media I/O). |
+| faster-whisper | 1.2.1 | MIT | Speech recognition (E9.1) on CTranslate2, int8 CPU. Loaded only from the local model dir (`local_files_only=True`; no Hugging Face downloads at runtime). Bundles the Silero VAD v6 ONNX model (MIT) as a package file. |
+| ctranslate2 | 4.9.3 | MIT | inference engine behind faster-whisper |
+| tokenizers | 0.23.3 | Apache-2.0 | Whisper tokenizer (dependency of faster-whisper) |
+| huggingface-hub, hf-xet | 2.7.0, 1.8.2 | Apache-2.0 | dependencies of faster-whisper; **not used for downloads** (local model dir only, AGENTS.md §6.1) |
+| fsspec, filelock, tqdm | 2026.9.0, 4.6.1, 4.70.2 | BSD-3-Clause / MIT / MPL-2.0 AND MIT | transitive dependencies of huggingface-hub |
 | *dev:* pytest, pytest-timeout, hypothesis, httpx2, ruff, mypy | see `uv.lock` | MIT / MPL-2.0 (hypothesis) / BSD-3 (httpx2) | tests, lint, types |
 | *dev:* zxing-cpp | 3.2 | Apache-2.0 | decodes the generated QR in tests (E4.2) |
 

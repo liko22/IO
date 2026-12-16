@@ -9,6 +9,7 @@ dependencies = [
     "av>=14",
     "cryptography>=51.0.1",
     "fastapi>=0.115",
+    "faster-whisper>=1.2.1",
     "keyring>=25.7.0",
     "numpy>=2",
     "onnxruntime>=1.32.0",
