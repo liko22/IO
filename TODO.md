@@ -453,10 +453,27 @@ List of reporters (name, number of photos, "gotowy" status), add/rename/delete, 
 
 ### E7 — Face detection & blurring (milestone item 7)
 
-#### [ ] E7.1 Face detector (SCRFD) · P0 · deps: E0.6
+#### [x] E7.1 Face detector (SCRFD) · P0 · deps: E0.6
 `vision/face_detector.py` implementing the `FaceDetector` protocol: SCRFD `det_10g.onnx` through onnxruntime CPU, letterbox to 640, decode anchors (strides 8/16/32), NMS 0.4, score threshold **0.35** (recall-oriented, in config), and 5 landmarks. For frames above 1080p, detect on a ≤1920-px downscaled copy (4K tiling is backlog B14).
-- [ ] Tests (`models`): each NASA portrait → exactly 1 face with IoU ≥ 0.5 against the hand-labelled bbox. A blank frame → 0 faces. A synthetic group (3 portraits pasted) → 3 faces.
-- [ ] Benchmark is printed in the test log: ms/frame at 720p and 1080p on this machine.
+- [x] Tests (`models`): each NASA portrait → exactly 1 face with IoU ≥ 0.5 against the hand-labelled bbox. A blank frame → 0 faces. A synthetic group (3 portraits pasted) → 3 faces.
+- [x] Benchmark is printed in the test log: ms/frame at 720p and 1080p on this machine.
+  *(`tests/integration/test_face_detector.py` (16 tests, `models`):*
+  - *all 8 portraits give exactly 1 face, with IoU 0.76–0.91 against the labels and sane landmarks;*
+  - *black, gray and noise frames give 0 faces;*
+  - *a 1920×1080 group of 3 people gives 3 faces;*
+  - *a 4K frame is downscaled to 1920 and its boxes map back to 4K coordinates;*
+  - *a phone clip stored sideways with a 90° flag, decoded upright by E6.1, gives the face.*
+
+  *Unit tests (`test_geometry.py`, `test_face_detector_unit.py`, 22) use a stub ONNX session: exact coordinate mapping, threshold inclusive at 0.35, clipping, NMS, fail closed with `FaceDetectorError`, rejected inputs, unexpected model outputs. Mutations caught: no rescale back, threshold 0.9, no NMS, no BGR→RGB.)*
+  *Benchmark on this machine (12 logical CPUs; ONNX Runtime picks the thread count): **720p ≈ 201 ms/frame, 1080p ≈ 202 ms/frame** (both are letterboxed to 640, so they cost the same). With `RW_ONNX_INTRA_OP_THREADS=8`, 1080p is ≈ 152 ms; 4 → 223, 2 → 514, 1 → 985.*
+- [ ] **(needs human)** Spot-check the face labels in `tests/fixtures/faces/labels.json`. Run `cd engine; uv run python -m tests.label_preview`, then look at the images: green = label, red = detector. *(The agent drew the labels by eye before the detector existed and checked the preview of the lowest-IoU image, armstrong_1.)*
+- Decisions (user, 16.12): new dependencies `onnxruntime` and `opencv-python-headless`; labels drawn by the agent and spot-checked by the human.
+- Notes for E7.2–E7.5:
+  - **Protocol:** `vision.types.FaceDetector.detect(bgr) -> list[FaceDetection]`, best first. `box` is (x1, y1, x2, y2) in frame pixels.
+  - **Landmarks** are (5, 2) float32 in InsightFace order: left eye, right eye, nose, left mouth corner, right mouth corner (`left` = the image's left).
+  - **Fail closed:** `detect` raises `FaceDetectorError` when a frame can't be analysed. The caller must mask the whole frame and count it in `ctx.stats[FAIL_CLOSED_VIDEO_FRAMES]`.
+  - **Speed:** about 200 ms per detection. A 30-min 25 fps clip at `detect_every_n=2` means about 75 min of detection, so E7.4 should report progress per detected frame and consider thread tuning.
+  - **Build it** with `ScrfdDetector.from_settings(settings)`. The model's SHA-256 is verified once per process through `ModelStore`.
 
 #### [ ] E7.2 Tracker + temporal coverage · P0 · deps: E7.1
 `vision/tracker.py`: an IoU-based tracker (ByteTrack-style two-stage matching; implement it here, don't copy it) with stable track IDs, detection every `detect_every_n` frames (default **2**, config) with linear interpolation of boxes in between, and **persistence of 0.5 s** after the last detection (keeps the mask in place to prevent "blinking"). Boxes are expanded by **25 %** and clipped to the frame.
@@ -554,5 +571,7 @@ Update `docs/DEVIATIONS.md` (what's done, what was simplified and why: D13, D14,
 - **B18** UI styling and design pass (layout, visual hierarchy, icons, the timeline editor's look), plus a full WCAG 2.1 AA audit with NVDA (PLAN §5.10). Deferred by D17.
 - **B19** Engine startup failures (`DB_KEY_INVALID`, `DB_KEY_MISSING`, `KEYSTORE_UNAVAILABLE`) currently show as the generic "Nie udało się uruchomić silnika". Pass the code from the engine (e.g. a JSON error line on stdout) through the supervisor to the UI, with recovery advice.
 - **B20** Default data dir `%LOCALAPPDATA%\RWAnonimizator` is also used by the io-projekt2 reference app on this machine (its `rw.db` + `vault/`). Running both would make this app refuse to start with `DB_KEY_MISSING` (fail closed, nothing is overwritten). Decide whether to rename the folder (e.g. `RWAnonimizator2`) or document it.
+- **B23** Small-face recall: every frame is letterboxed to 640 px, so a 1080p frame is scaled to ⅓ and faces under ~30 px (crowds, wide shots) can be missed. Options: tiling (with B14), a larger `RW_FACE_DET_INPUT` (e.g. 960/1280, ~2–4× slower), or a second pass on the upper part of the frame. Measure the recall on a crowd fixture first.
+- **B24** Detector speed: tune `RW_ONNX_INTRA_OP_THREADS` per machine (8 was 25 % faster than ORT's default here), and consider batching frames or an INT8-quantized SCRFD.
 - **B22** Expiry of never-exported pending outputs in `<data_dir>/outputs` (e.g. after N days, or on logout), with a UI note. Until then they stay until exported (E6.3, user 16.12).
 - **B21** The engine fast suite takes ~64 s (AGENTS.md §7 target: < 60 s), as of E3.5 with 299 tests. In E1.3 (302 tests) it measured 105–108 s across two runs. The 3 new tests take about 2 s, so most of the rise is run-to-run variance or machine load. No single test dominates: each of ~150 API tests creates a new SQLCipher DB and runs migrations. Options: copy a pre-migrated template DB per test, or `pytest-xdist`. Do it before the media/ML tests add more. As of E6.3: 651 tests in 130 s. The job-runner tests add ~25 s; each encodes real clips and none takes more than 5 s.

@@ -21,10 +21,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from rw_engine.config import REPO_ROOT, Settings
-from rw_engine.models.manifest import Manifest, ModelEntry, sha256_file
+from rw_engine.config import Settings
+from rw_engine.models.manifest import DEFAULT_MANIFEST, Manifest, ModelEntry, sha256_file
 
-DEFAULT_MANIFEST = REPO_ROOT / "models" / "manifest.yaml"
 USER_AGENT = "rw-anonimizator-model-fetch/1"  # generic on purpose: no user/project details
 CHUNK = 1 << 20
 

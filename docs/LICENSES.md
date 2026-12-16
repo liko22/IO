@@ -34,6 +34,9 @@ Rows marked **NON-COMMERCIAL** must be replaced before any commercial use (TODO.
   - video: `libx264`/`libx265` (GPL-2.0+) first, then Windows Media Foundation `h264_mf`/`hevc_mf` (part of the OS);
   - audio: FFmpeg's native `aac` (LGPL) then `aac_mf`;
   - MP3: `libmp3lame` (LGPL-2.0+) then `mp3_mf`. |
+| onnxruntime | 1.32.0 | MIT | Runs the ONNX models (SCRFD, later ArcFace) on the CPU only (`CPUExecutionProvider`; D9). Pulls in protobuf. |
+| protobuf | 7.37.0 | BSD-3-Clause | dependency of onnxruntime |
+| opencv-python-headless | 5.1.0.95 | Apache-2.0 | Image resize (letterbox, E7.1); later blur (E7.3), face alignment (E7.5) and sharpness (E5.5). The headless wheel has no GUI; it bundles FFmpeg (LGPL), which we don't call (PyAV does the media I/O). |
 | *dev:* pytest, pytest-timeout, hypothesis, httpx2, ruff, mypy | see `uv.lock` | MIT / MPL-2.0 (hypothesis) / BSD-3 (httpx2) | tests, lint, types |
 | *dev:* zxing-cpp | 3.2 | Apache-2.0 | decodes the generated QR in tests (E4.2) |
 

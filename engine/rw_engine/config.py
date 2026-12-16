@@ -59,6 +59,17 @@ class Settings(BaseSettings):
     # Job progress (TODO.md E6.3): written to the DB and pushed over /ws/events at most this often
     # (and at every stage change). 500 ms keeps a progress bar smooth without a write per frame.
     progress_interval_ms: int = Field(default=500, ge=0)
+    # Face detection (TODO.md E7.1, D9): SCRFD det_10g. 640 is the model's training input size.
+    # Frames above 1080p are first downscaled to this longest side (4K tiling is backlog B14).
+    face_det_input: int = Field(default=640, ge=160, le=1920, multiple_of=32)
+    face_det_max_side: int = Field(default=1920, ge=640)
+    # Recall over precision (AGENTS.md §6.3): InsightFace's default is 0.5; 0.35 keeps more
+    # profile, small and blurred faces. Never raise it to make a test pass.
+    face_score_threshold: float = Field(default=0.35, gt=0, lt=1)
+    # NMS IoU from InsightFace's SCRFD reference implementation.
+    face_nms_iou: float = Field(default=0.4, gt=0, lt=1)
+    # ONNX Runtime intra-op threads; 0 lets ORT use all physical cores (CPU only, D9).
+    onnx_intra_op_threads: int = Field(default=0, ge=0, le=64)
 
     @field_validator("db_key", "field_key")
     @classmethod

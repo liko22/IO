@@ -194,7 +194,7 @@ def test_manifest_select(server: _Server) -> None:
 
 
 def test_repo_manifest_is_valid() -> None:
-    from rw_engine.models.fetch import DEFAULT_MANIFEST
+    from rw_engine.models.manifest import DEFAULT_MANIFEST
 
     manifest = Manifest.load(DEFAULT_MANIFEST)
     assert manifest.models, "manifest must list at least one model"
