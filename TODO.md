@@ -284,9 +284,24 @@ Enrollment screen: QR image (inline SVG, `role="img"`, Polish `aria-label`), the
 
 ### E5 — Import, validation, reporter data (milestone item 2)
 
-#### [ ] E5.1 Media probe · P0 · deps: E0.7
+#### [x] E5.1 Media probe · P0 · deps: E0.7
 `media/probe.py`: PyAV-based `probe(path) -> MediaInfo` (format name, duration_ms, size_bytes, video: codec, width, height, display rotation, fps (avg + r), is_vfr, bit_rate; audio: codec, sample_rate, channels, bit_rate). Never raises raw PyAV errors; they are mapped to `MEDIA_UNREADABLE`.
-- [ ] Tests on every E0.7 fixture, including the invalid ones (0-byte, text-as-mp4, no streams).
+- [x] Tests on every E0.7 fixture, including the invalid ones (0-byte, text-as-mp4, no streams). *(`tests/integration/test_media_probe.py`, 26 tests, which also cover:*
+  - *new fixtures: a phone clip rotated 90°, a VFR clip, and `subtitles_only.mp4`, which opens fine but has no audio or video;*
+  - *rotations of 180/270/-90;*
+  - *a missing file;*
+  - *a path with `ą ę ś`;*
+  - *Hypothesis on random bytes;*
+  - *the file name never appearing in logs.*
+
+  *Mutation checks: VFR tolerance 0, no rotation swap, and no no-streams check each make tests fail.)*
+- Notes for E5.2:
+  - **`MediaInfo.brand`** is the ISO major brand: `qt` means QuickTime/MOV, `isom`/`mp41`/… mean MP4, None for MP3. FFmpeg uses one demuxer for MP4 and MOV, so the brand is how to tell them apart.
+  - **Codec names** are FFmpeg *canonical* names (`h264`, `hevc`, `aac`, `mp3`, `pcm_s16le`), not decoder names (`mp3float`).
+  - **Rotation:** `VideoInfo.rotation_deg` is counter-clockwise in {0, 90, 180, 270}. `display_width` and `display_height` give the size after rotation; use them for the resolution rule.
+  - **`video_streams` / `audio_streams`** count all streams, for the multiple-video-streams rule.
+  - **`is_vfr`** comes from the sample-index timestamps (header only, nothing decoded), with a tolerance of max(1 tick, 1 %). `avg_fps` and `r_fps` are exact `Fraction`s.
+  - Only the container header, the sample index and the first video frame (for rotation) are read.
 
 #### [ ] E5.2 Input validation rules + spec doc · P0 · deps: E5.1
 A pure function `validate(info, path) -> list[ValidationIssue]` (error/warning, code, params), table-driven. Rules (D15; *assumed* = not stated in the requirements):

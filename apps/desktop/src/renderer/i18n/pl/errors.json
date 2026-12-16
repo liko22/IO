@@ -36,5 +36,6 @@
   "LOGIN_TAKEN": "Ten login jest już zajęty.",
   "LAST_ADMIN": "Nie można odebrać uprawnień ani dezaktywować ostatniego aktywnego administratora.",
   "CURRENT_PASSWORD_INVALID": "Obecne hasło jest nieprawidłowe.",
-  "PASSWORD_REUSED": "Nowe hasło musi być inne niż obecne."
+  "PASSWORD_REUSED": "Nowe hasło musi być inne niż obecne.",
+  "MEDIA_UNREADABLE": "Nie udało się odczytać pliku. Może być uszkodzony, pusty albo nie jest plikiem wideo ani audio."
 }
