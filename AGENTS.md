@@ -73,6 +73,7 @@ section in the same change.
 | Fetch models (SHA-256 verified) | `cd engine; uv run rw-models fetch` |
 | New DB migration (autogenerate, then review) | `cd engine; uv run rw-db revision -m "…"` (see `docs/DB_SCHEMA.md`) |
 | Desktop setup | `cd apps/desktop; pnpm install` |
+| Regenerate API types after an engine schema change | `cd apps/desktop; pnpm gen:api` (`check.ps1` fails while they're stale) |
 | Run app (dev, spawns engine) | `cd apps/desktop; pnpm dev` |
 | **Full check (must pass before every commit)** | `powershell -ExecutionPolicy Bypass -File scripts/check.ps1` |
 | Engine fast tests | `cd engine; uv run pytest -m "not models and not slow"` |

@@ -25,6 +25,7 @@ dependencies = [
 rw-engine = "rw_engine.cli:main"
 rw-models = "rw_engine.models.fetch:main"
 rw-db = "rw_engine.storage.dev_cli:main"
+rw-openapi = "rw_engine.api.openapi_dump:main"
 
 [build-system]
 requires = ["hatchling"]

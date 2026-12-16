@@ -138,9 +138,11 @@ Layout with a skip link, landmarks (`header`/`nav`/`main`), and navigation: **Im
 - [x] Playwright: logged-out start lands on the login placeholder; nav items are real links/buttons (reachable by Tab). *(Playwright: logged-out start → `#/login`, no nav, the skip link is first in Tab order and moves focus to `main`. Nav-by-Tab is checked in Vitest with a seeded session (`app/routes.test.tsx`), because the nav needs a login and none exists before E3.3; agreed with the human. The Playwright nav check moves to E3.6.)*
 - Note: react-router 8 (hash router; the renderer runs from file://), TanStack Query, Zustand. The session is **memory only** (a reload logs the user out). The user's session token goes in the **`X-RW-Session`** header, because `Authorization` carries the launch token; the engine CORS allows it. The API client clears the session on any 401.
 
-#### [ ] E1.3 Generated API types · P1 · deps: E1.2, E3.3
+#### [x] E1.3 Generated API types · P1 · deps: E1.2, E3.3
 `pnpm gen:api` dumps the engine OpenAPI → `openapi-typescript` → `lib/api/schema.d.ts`. The API client uses these types. A CI check fails if the generated file is stale.
-- [ ] Changing a pydantic field without regenerating makes the check fail.
+- [x] Changing a pydantic field without regenerating makes the check fail. *(checked by adding a field to `HealthResponse`: `pnpm gen:api:check` fails; after regenerating, `pnpm typecheck` fails on `HealthSchema`)*
+- Note: the engine side is `uv run rw-openapi`. It builds the real app on a throwaway DB with random injected keys and never touches the keyring. `gen:api:check` runs in `check.ps1` and CI.
+- Note for E3.6+: response validators are declared as `apiSchema<'UserOut'>()(z.object({…}))`. This compiles only if the top-level keys match the engine schema exactly and the value types are compatible; nested objects are checked for assignability only. Request bodies use `ApiSchemas['LoginRequest']`.
 
 ### E2 — Database (milestone item 3)
 
@@ -435,4 +437,4 @@ Update `docs/DEVIATIONS.md` (what's done, what was simplified and why: D13, D14,
 - **B18** UI styling and design pass (layout, visual hierarchy, icons, the timeline editor's look), plus a full WCAG 2.1 AA audit with NVDA (PLAN §5.10). Deferred by D17.
 - **B19** Engine startup failures (`DB_KEY_INVALID`, `DB_KEY_MISSING`, `KEYSTORE_UNAVAILABLE`) currently show as the generic "Nie udało się uruchomić silnika". Pass the code from the engine (e.g. a JSON error line on stdout) through the supervisor to the UI, with recovery advice.
 - **B20** Default data dir `%LOCALAPPDATA%\RWAnonimizator` is also used by the io-projekt2 reference app on this machine (its `rw.db` + `vault/`). Running both would make this app refuse to start with `DB_KEY_MISSING` (fail closed, nothing is overwritten). Decide whether to rename the folder (e.g. `RWAnonimizator2`) or document it.
-- **B21** The engine fast suite takes ~64 s (AGENTS.md §7 target: < 60 s), as of E3.5 with 299 tests. No single test dominates: each of ~150 API tests creates a new SQLCipher DB and runs migrations. Options: copy a pre-migrated template DB per test, or `pytest-xdist`. Do it before the media/ML tests add more.
+- **B21** The engine fast suite takes ~64 s (AGENTS.md §7 target: < 60 s), as of E3.5 with 299 tests. In E1.3 (302 tests) it measured 105–108 s across two runs. The 3 new tests take about 2 s, so most of the rise is run-to-run variance or machine load. No single test dominates: each of ~150 API tests creates a new SQLCipher DB and runs migrations. Options: copy a pre-migrated template DB per test, or `pytest-xdist`. Do it before the media/ML tests add more.

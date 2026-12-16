@@ -3,7 +3,7 @@
   The single "is everything green?" gate (AGENTS.md §4). Run before every commit.
 .DESCRIPTION
   Engine: ruff lint, ruff format check, mypy (strict), fast pytest suite.
-  Desktop: eslint, prettier check, tsc, vitest.
+  Desktop: eslint, prettier check, generated API types up to date, tsc, vitest.
   Stops at the first failing step and exits non-zero.
 .PARAMETER E2E
   Also build the desktop app and run the Playwright E2E suite.
@@ -41,6 +41,7 @@ try {
   Invoke-Step 'engine: pytest'        'engine' { uv run pytest @pytestArgs }
   Invoke-Step 'desktop: eslint'       'apps/desktop' { pnpm lint }
   Invoke-Step 'desktop: prettier'     'apps/desktop' { pnpm format:check }
+  Invoke-Step 'desktop: api types'    'apps/desktop' { pnpm gen:api:check }
   Invoke-Step 'desktop: typecheck'    'apps/desktop' { pnpm typecheck }
   Invoke-Step 'desktop: vitest'       'apps/desktop' { pnpm test }
   if ($E2E) {
