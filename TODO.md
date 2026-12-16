@@ -402,10 +402,50 @@ List of reporters (name, number of photos, "gotowy" status), add/rename/delete, 
   - **Exceptions keep their codes:** an EngineError raised by an input iterator (e.g. `MEDIA_DECODE_FAILED`) passes through unchanged; anything else becomes `OUTPUT_ENCODE_FAILED`.
   - **Temp files:** the `.part` file lives next to the target and is always cleaned up.
 
-#### [ ] E6.3 Job runner + progress · P0 · deps: E6.2, E5.3
+#### [x] E6.3 Job runner + progress · P0 · deps: E6.2, E5.3
 `pipeline/runner.py`: a single worker (thread) with a FIFO queue. Stages: `PROBE → ANALYZE_VIDEO → ANALYZE_AUDIO → RENDER → DONE` (`FAILED`/`CANCELLED`). Stages are pluggable callables (face/audio stages are plugged in by E7/E9; identity until then). Progress (stage, percent, ETA) is persisted on the job and pushed over `WS /ws/events` (token-authenticated). `POST /jobs/{id}/cancel`. Each job ends with `stats_json` holding counts and the number of fail-closed events. Output goes to a job temp path. `POST /jobs/{id}/export {target_path}` (EDITOR/ADMIN) copies it to the user-chosen location, and the temp file is then deleted (D13). Temp outputs of failed or cancelled jobs are deleted.
-- [ ] Integration test: job on a fixture → DONE → export → the file exists and is valid.
-- [ ] Tests: cancel mid-run → CANCELLED and no temp files remain. Engine restart → previously RUNNING jobs are marked FAILED (`JOB_INTERRUPTED`).
+- [x] Integration test: job on a fixture → DONE → export → the file exists and is valid.
+  *(`tests/integration/test_runner.py`: every valid clip runs to DONE and its output passes `validate`. Export by an EDITOR to a folder named `Eksport ąę` produces a valid file; no `.part` is left; the pending output is deleted; a second export answers `JOB_OUTPUT_GONE`.)*
+- [x] Tests: cancel mid-run → CANCELLED and no temp files remain. Engine restart → previously RUNNING jobs are marked FAILED (`JOB_INTERRUPTED`).
+  *(Cancel is tested in four places:*
+  - *in an analysis stage;*
+  - *mid-render, while the `.part` file exists;*
+  - *right after the output is written;*
+  - *while still QUEUED (never started).*
+
+  *In every case the outputs folder ends up empty. Restart and stop:*
+  - *a restart turns RUNNING into FAILED `JOB_INTERRUPTED`, finishes QUEUED jobs, and deletes orphan and `.part` files, while DONE outputs survive;*
+  - *stopping the engine mid-job also gives `JOB_INTERRUPTED`.*
+
+  *Also covered:*
+  - *`test_jobs_api.py` (28): visibility, cancel and export rights, export target checks;*
+  - *`test_events_ws.py` (13): subprotocol auth, filtering, session re-checks, live progress of a real job;*
+  - *unit tests for progress and the event hub.*
+
+  *Mutations caught: no recovery, no cleanup on cancel, no list filter, no source check, no WebSocket filter, the WebSocket touching the session, the subprotocol bearer accepted for HTTP.)*
+- Decisions (user, 16.12):
+  - **Pending outputs** go to `<data_dir>/outputs/job-<id>.<ext>`: kept across restarts, deleted on export, failure or cancel.
+  - **Cancel:** the owner, or ADMIN/EDITOR (`jobs.view_all`). The route needs `jobs.create`.
+  - **WebSocket auth** uses subprotocols `rw.v1`, `rw.bearer.<launch>`, `rw.session.<session>`.
+  - **Export target:** absolute, in an existing folder, with the output's extension, never the source. Overwriting other files is allowed.
+- Assumed — confirm:
+  - stage weights for overall progress: PROBE 2 %, faces 43 %, speech 15 %, render 40 % (revisit with E7/E9 timings);
+  - progress is written and pushed at most every 500 ms (`RW_PROGRESS_INTERVAL_MS`);
+  - stopping the engine mid-job → FAILED `JOB_INTERRUPTED`, not CANCELLED;
+  - `GET /jobs` returns the newest 500.
+- Notes for E6.4:
+  - **WebSocket:**
+    - connect with `new WebSocket(url, ['rw.v1', 'rw.bearer.' + launchToken, 'rw.session.' + sessionToken])`;
+    - wait for `{type: 'ready'}`, *then* (re)load `GET /jobs`;
+    - after that, messages are `{type: 'job', job: JobOut}`;
+    - close codes: 4401 (session gone: go to login), 4403, 4400.
+  - **`JobOut`** has `stage`, `progress` (0..1), `eta_s`, `source_name`, `created_by.display_name`, `output_ready`, `exported_at`, `warnings` (codes), and `stats` (`frames`, `audio_samples`, `fail_closed`).
+  - **Export:** `POST /jobs/{id}/export {target_path}` works once per job; then `output_ready` is false.
+  - **Cancel:** `POST /jobs/{id}/cancel` returns 202 with the job as it is now; RUNNING becomes CANCELLED shortly after.
+- Notes for E7/E9 (the stage contract, `pipeline/stages.py`):
+  - **An analysis stage** is `(ctx: StageContext) -> None`. It reads `ctx.source` itself, calls `ctx.report(fraction)` often (this is also where cancellation happens), and counts fail-closed events in `ctx.stats[FAIL_CLOSED_VIDEO_FRAMES / FAIL_CLOSED_AUDIO_SEGMENTS]`.
+  - **Masks:** the stage sets `ctx.video_mask` / `ctx.audio_mask` (same shapes); RENDER applies them.
+  - **Wiring:** plug stages in via `create_app(..., pipeline=Pipeline(analyze_video=…, analyze_audio=…))`. The default must become the real stages in E7.5/E9.5.
 
 #### [ ] E6.4 UI: jobs list + progress + export · P0 · deps: E6.3, E1.2
 "Zadania": a table (file name, status, created, by whom). Progress view with a ProgressBar + `aria-live` stage announcements, cancel, and a result summary (e.g. "Zamaskowano 3 twarze", "Wypikano 4 fragmenty" — Polish plurals). "Eksportuj" opens the native save dialog, shown only to EDITOR/ADMIN.
@@ -514,4 +554,5 @@ Update `docs/DEVIATIONS.md` (what's done, what was simplified and why: D13, D14,
 - **B18** UI styling and design pass (layout, visual hierarchy, icons, the timeline editor's look), plus a full WCAG 2.1 AA audit with NVDA (PLAN §5.10). Deferred by D17.
 - **B19** Engine startup failures (`DB_KEY_INVALID`, `DB_KEY_MISSING`, `KEYSTORE_UNAVAILABLE`) currently show as the generic "Nie udało się uruchomić silnika". Pass the code from the engine (e.g. a JSON error line on stdout) through the supervisor to the UI, with recovery advice.
 - **B20** Default data dir `%LOCALAPPDATA%\RWAnonimizator` is also used by the io-projekt2 reference app on this machine (its `rw.db` + `vault/`). Running both would make this app refuse to start with `DB_KEY_MISSING` (fail closed, nothing is overwritten). Decide whether to rename the folder (e.g. `RWAnonimizator2`) or document it.
-- **B21** The engine fast suite takes ~64 s (AGENTS.md §7 target: < 60 s), as of E3.5 with 299 tests. In E1.3 (302 tests) it measured 105–108 s across two runs. The 3 new tests take about 2 s, so most of the rise is run-to-run variance or machine load. No single test dominates: each of ~150 API tests creates a new SQLCipher DB and runs migrations. Options: copy a pre-migrated template DB per test, or `pytest-xdist`. Do it before the media/ML tests add more.
+- **B22** Expiry of never-exported pending outputs in `<data_dir>/outputs` (e.g. after N days, or on logout), with a UI note. Until then they stay until exported (E6.3, user 16.12).
+- **B21** The engine fast suite takes ~64 s (AGENTS.md §7 target: < 60 s), as of E3.5 with 299 tests. In E1.3 (302 tests) it measured 105–108 s across two runs. The 3 new tests take about 2 s, so most of the rise is run-to-run variance or machine load. No single test dominates: each of ~150 API tests creates a new SQLCipher DB and runs migrations. Options: copy a pre-migrated template DB per test, or `pytest-xdist`. Do it before the media/ML tests add more. As of E6.3: 651 tests in 130 s. The job-runner tests add ~25 s; each encodes real clips and none takes more than 5 s.

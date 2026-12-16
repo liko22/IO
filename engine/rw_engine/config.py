@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     lockout_threshold: int = Field(default=5, ge=1)
     lockout_base_s: int = Field(default=60, ge=1)
     lockout_max_s: int = Field(default=30 * 60, ge=1)
+    # Job progress (TODO.md E6.3): written to the DB and pushed over /ws/events at most this often
+    # (and at every stage change). 500 ms keeps a progress bar smooth without a write per frame.
+    progress_interval_ms: int = Field(default=500, ge=0)
 
     @field_validator("db_key", "field_key")
     @classmethod
@@ -67,6 +70,11 @@ class Settings(BaseSettings):
     @property
     def db_path(self) -> Path:
         return self.data_dir / "rw.db"
+
+    @property
+    def outputs_dir(self) -> Path:
+        """Finished outputs waiting for export (E6.3; user decision 16.12)."""
+        return self.data_dir / "outputs"
 
     @property
     def host(self) -> str:

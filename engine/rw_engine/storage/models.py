@@ -29,7 +29,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from rw_engine.enums import JobStatus, Role, SessionStage
+from rw_engine.enums import JobStage, JobStatus, Role, SessionStage
 
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
@@ -163,6 +163,8 @@ class Job(Base):
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     source_path: Mapped[str] = mapped_column(Text)
     status: Mapped[JobStatus] = mapped_column(_enum(JobStatus, "status"), default=JobStatus.QUEUED)
+    #: Current stage while RUNNING (E6.3); the last stage reached once finished.
+    stage: Mapped[JobStage | None] = mapped_column(_enum(JobStage, "stage"))
     settings_json: Mapped[str] = mapped_column(Text)
     error_code: Mapped[str | None] = mapped_column(String(64))
     progress: Mapped[float] = mapped_column(Float, default=0.0)
@@ -171,3 +173,7 @@ class Job(Base):
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, onupdate=utcnow)
     started_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    #: The finished output waiting for export (E6.3), under <data_dir>/outputs; None once exported,
+    #: deleted, or never produced.
+    output_path: Mapped[str | None] = mapped_column(Text)
+    exported_at: Mapped[datetime | None] = mapped_column(UtcDateTime)

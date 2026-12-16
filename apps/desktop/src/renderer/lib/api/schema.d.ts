@@ -250,10 +250,62 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /** List Jobs */
+    get: operations['list_jobs_jobs_get'];
     put?: never;
     /** Create Job */
     post: operations['create_job_jobs_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/jobs/{job_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Job */
+    get: operations['get_job_jobs__job_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/jobs/{job_id}/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Cancel Job */
+    post: operations['cancel_job_jobs__job_id__cancel_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/jobs/{job_id}/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Export Job */
+    post: operations['export_job_jobs__job_id__export_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -334,6 +386,18 @@ export interface components {
       /** Warnings */
       warnings: components['schemas']['IssueOut'][];
     };
+    /** CreatorOut */
+    CreatorOut: {
+      /** Id */
+      id: number;
+      /** Display Name */
+      display_name: string;
+    };
+    /** ExportRequest */
+    ExportRequest: {
+      /** Target Path */
+      target_path: string;
+    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
@@ -356,6 +420,41 @@ export interface components {
         [key: string]: unknown;
       };
     };
+    /** JobOut */
+    JobOut: {
+      /** Id */
+      id: number;
+      status: components['schemas']['JobStatus'];
+      stage: components['schemas']['JobStage'] | null;
+      /** Progress */
+      progress: number;
+      /** Eta S */
+      eta_s: number | null;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Started At */
+      started_at: string | null;
+      /** Finished At */
+      finished_at: string | null;
+      created_by: components['schemas']['CreatorOut'];
+      /** Source Name */
+      source_name: string;
+      /** Error Code */
+      error_code: string | null;
+      /** Warnings */
+      warnings: string[];
+      /** Stats */
+      stats: {
+        [key: string]: unknown;
+      } | null;
+      /** Exported At */
+      exported_at: string | null;
+      /** Output Ready */
+      output_ready: boolean;
+    };
     /** JobSettingsIn */
     JobSettingsIn: {
       /**
@@ -373,6 +472,12 @@ export interface components {
       /** @default auto */
       language: components['schemas']['Language'];
     };
+    /**
+     * JobStage
+     * @description Processing stages of a RUNNING job, in order (TODO.md E6.3).
+     * @enum {string}
+     */
+    JobStage: 'PROBE' | 'ANALYZE_VIDEO' | 'ANALYZE_AUDIO' | 'RENDER';
     /**
      * JobStatus
      * @enum {string}
@@ -1042,6 +1147,37 @@ export interface operations {
       };
     };
   };
+  list_jobs_jobs_get: {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-RW-Session'?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobOut'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   create_job_jobs_post: {
     parameters: {
       query?: never;
@@ -1064,6 +1200,109 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CreatedJobOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_job_jobs__job_id__get: {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-RW-Session'?: string | null;
+      };
+      path: {
+        job_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  cancel_job_jobs__job_id__cancel_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-RW-Session'?: string | null;
+      };
+      path: {
+        job_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  export_job_jobs__job_id__export_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-RW-Session'?: string | null;
+      };
+      path: {
+        job_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ExportRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobOut'];
         };
       };
       /** @description Validation Error */

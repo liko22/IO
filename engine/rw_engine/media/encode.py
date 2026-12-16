@@ -27,7 +27,7 @@ import av
 import numpy as np
 from av.container import OutputContainer
 
-from rw_engine.errors import EngineError, ErrorCode
+from rw_engine.errors import EngineError, ErrorCode, JobCancelled
 from rw_engine.media.decode import AudioChunk, VideoFrame
 from rw_engine.media.probe import MediaInfo
 from rw_engine.media.validation import Severity, ValidationIssue, container_kind
@@ -300,7 +300,7 @@ def write_media(
                     else:
                         writer.write_audio(item)
                 writer.finish()
-        except EngineError:
+        except (EngineError, JobCancelled):
             raise
         except OSError as exc:
             log.warning("output write failed", extra={"error_type": type(exc).__name__})

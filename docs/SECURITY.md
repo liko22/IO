@@ -150,8 +150,41 @@ permission like everything else.
   the user's own network, and nothing is sent anywhere.
 - **The file is opened read-only.** No copy is made (D13).
 - **File names can contain personal data**, so the path:
-  - never appears in an error, a response or a log;
-  - is stored only as `jobs.source_path`, in the SQLCipher database, after symlinks are resolved.
+  - never appears in an error or a log;
+  - is stored only as `jobs.source_path`, in the SQLCipher database, after symlinks are resolved;
+  - appears in responses only as the bare file name (`source_name`, E6.3), and only to users who
+    may see that job. The folder is never sent.
+
+## Jobs, events and export (E6.3)
+
+- **Who sees and controls a job:**
+  - A user sees their own jobs. `jobs.view_all` (ADMIN, EDITOR) sees every job.
+  - A job you may not see answers 404 `JOB_NOT_FOUND`, exactly like one that doesn't exist.
+  - **Cancel** needs `jobs.create`, and the job must be your own or you must have `jobs.view_all`.
+  - **Export** needs `jobs.export` (ADMIN, EDITOR).
+- **Live events (`WS /ws/events`).** Browsers can't put headers on a WebSocket, so both tokens
+  travel as subprotocols: `rw.v1`, `rw.bearer.<launch token>`, `rw.session.<session token>`.
+  - The server answers only `rw.v1`, never echoing a token, so tokens stay out of URLs, logs and
+    devtools.
+  - The middleware accepts the subprotocol bearer **only for WebSocket upgrades**. HTTP requests
+    still need `Authorization`.
+  - The session must be FULL and its role must have `jobs.view_own`. Before each event the session
+    is checked again *without* sliding its idle window, so an open progress view can't keep an
+    idle session alive. An expired or revoked session closes the socket (4401).
+  - Each client receives only the jobs it may see.
+  - A test fails if a new WebSocket route appears without being reviewed.
+- **Pending outputs** live in `<data dir>/outputs/job-<id>.<ext>` until exported (user,
+  16.12.2026).
+  - They are already anonymized, and the file name holds only the job id.
+  - Outputs of failed or cancelled jobs are deleted, and so are leftovers at startup.
+  - Expiry of never-exported outputs is backlog.
+- **Export target** (re-checked by the engine; the save dialog is not trusted):
+  - an absolute path in an existing folder, with the output's extension;
+  - **never the source file**, compared after resolving links and case, so the original can't be
+    destroyed, and never the pending output itself;
+  - overwriting any other file is allowed, because the save dialog already asked.
+- **The copy is atomic:** `.part` next to the target, `fsync`, then rename. Only after it
+  succeeds is the pending output deleted.
 
 ## Data at rest
 

@@ -26,12 +26,26 @@ async def _send_json(send: Send, status: int, body: dict[str, Any]) -> None:
     await send({"type": "http.response.body", "body": raw})
 
 
+#: WebSocket subprotocol carrying the launch token (TODO.md E6.3): browsers can't set headers on
+#: a WebSocket, and a query parameter would end up in logs.
+WS_BEARER_PREFIX = "rw.bearer."
+
+
 def _bearer(scope: Scope) -> str | None:
+    """The launch token from `Authorization: Bearer …`; for WebSocket upgrades also from a
+    `rw.bearer.<token>` subprotocol (only when there is no Authorization header)."""
     for name, value in scope.get("headers", []):
         if name == b"authorization":
             text = bytes(value).decode("latin-1")
             scheme, _, token = text.partition(" ")
             return token.strip() if scheme.lower() == "bearer" else None
+    if scope["type"] == "websocket":
+        for name, value in scope.get("headers", []):
+            if name == b"sec-websocket-protocol":
+                for protocol in bytes(value).decode("latin-1").split(","):
+                    protocol = protocol.strip()
+                    if protocol.startswith(WS_BEARER_PREFIX):
+                        return protocol[len(WS_BEARER_PREFIX) :]
     return None
 
 

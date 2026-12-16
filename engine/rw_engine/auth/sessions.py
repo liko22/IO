@@ -94,8 +94,11 @@ def revoke(engine: Engine, token_hash: str) -> bool:
         return deleted.first() is not None
 
 
-def resolve(engine: Engine, token: str, *, now: datetime, policy: SessionPolicy) -> AuthContext:
-    """The caller behind `token`, or 401 AUTH_SESSION_INVALID. Slides the idle window."""
+def resolve(
+    engine: Engine, token: str, *, now: datetime, policy: SessionPolicy, touch: bool = True
+) -> AuthContext:
+    """The caller behind `token`, or 401 AUTH_SESSION_INVALID. Slides the idle window unless
+    `touch` is False (the events WebSocket re-checks a session without counting as activity)."""
     if not token or len(token) > MAX_TOKEN_CHARS:
         raise ApiError(401, ErrorCode.AUTH_SESSION_INVALID)
     token_hash = hash_token(token)
@@ -109,7 +112,7 @@ def resolve(engine: Engine, token: str, *, now: datetime, policy: SessionPolicy)
     if session.expires_at <= now or now - session.last_seen_at >= policy.idle or not user.is_active:
         revoke(engine, token_hash)
         raise ApiError(401, ErrorCode.AUTH_SESSION_INVALID)
-    if now - session.last_seen_at >= policy.touch_interval:
+    if touch and now - session.last_seen_at >= policy.touch_interval:
         with _write(engine) as db, db.begin():
             db.execute(
                 update(UserSession)

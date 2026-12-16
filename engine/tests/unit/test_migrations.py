@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
-from sqlalchemy import Engine, inspect
+from sqlalchemy import Engine, inspect, text
 
 from rw_engine.storage import migrate
 from rw_engine.storage.db import create_db_engine
@@ -34,7 +34,7 @@ def test_upgrade_downgrade_upgrade_on_an_empty_db(engine: Engine) -> None:
 
     migrate.upgrade(engine)
     assert _tables(engine) == TABLES | {"alembic_version"}
-    assert migrate.current_revision(engine) == migrate.head_revision() == "0001"
+    assert migrate.current_revision(engine) == migrate.head_revision() == "0002"
 
     migrate.downgrade(engine, "base")
     assert _tables(engine) == {"alembic_version"}
@@ -42,6 +42,36 @@ def test_upgrade_downgrade_upgrade_on_an_empty_db(engine: Engine) -> None:
 
     migrate.upgrade(engine)
     assert _tables(engine) == TABLES | {"alembic_version"}
+
+
+def test_0002_keeps_existing_jobs_both_ways(engine: Engine) -> None:
+    """0002 rebuilds the jobs table (SQLite batch mode); rows and their values must survive."""
+    migrate.upgrade(engine, "0001")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO users (id, login, display_name, password_hash, role, is_active,"
+                " must_change_password, totp_enabled, failed_attempts, created_at, updated_at)"
+                " VALUES (1, 'admin', 'A', 'x', 'ADMIN', 1, 0, 0, 0, 0, 0)"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO jobs (id, created_by, source_path, status, settings_json, progress,"
+                " created_at, updated_at) VALUES (7, 1, 'C:/a.mp4', 'DONE', '{}', 1.0, 5, 6)"
+            )
+        )
+    migrate.upgrade(engine)
+    with engine.connect() as conn:
+        row = conn.execute(text("SELECT id, status, stage, output_path, exported_at FROM jobs")).one()
+    assert tuple(row) == (7, "DONE", None, None, None)
+    with engine.begin() as conn:
+        bad = "UPDATE jobs SET stage = 'NOPE'"
+        with pytest.raises(Exception, match="CHECK"):
+            conn.execute(text(bad))
+    migrate.downgrade(engine, "0001")
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT id, status FROM jobs")).one() == (7, "DONE")
 
 
 def test_upgrade_is_idempotent(engine: Engine) -> None:

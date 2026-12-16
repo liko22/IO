@@ -70,6 +70,15 @@ class ErrorCode(StrEnum):
     JOB_NOTHING_TO_DO = "JOB_NOTHING_TO_DO"
     REPORTER_NOT_FOUND = "REPORTER_NOT_FOUND"
     REPORTER_NOT_READY = "REPORTER_NOT_READY"
+    JOB_NOT_FOUND = "JOB_NOT_FOUND"
+    JOB_NOT_CANCELLABLE = "JOB_NOT_CANCELLABLE"
+    JOB_NOT_DONE = "JOB_NOT_DONE"
+    JOB_OUTPUT_GONE = "JOB_OUTPUT_GONE"
+    JOB_INTERRUPTED = "JOB_INTERRUPTED"
+    EXPORT_PATH_INVALID = "EXPORT_PATH_INVALID"
+    EXPORT_FOLDER_NOT_FOUND = "EXPORT_FOLDER_NOT_FOUND"
+    EXPORT_EXTENSION_MISMATCH = "EXPORT_EXTENSION_MISMATCH"
+    EXPORT_SOURCE_OVERWRITE = "EXPORT_SOURCE_OVERWRITE"
 
 
 class EngineError(Exception):
@@ -79,6 +88,11 @@ class EngineError(Exception):
         super().__init__(code.value)
         self.code = code
         self.params = params or {}
+
+
+class JobCancelled(Exception):  # a signal, not an error
+    """A running job was cancelled (TODO.md E6.3). Raised from progress reports; every layer lets it
+    pass unchanged so the runner can mark the job CANCELLED."""
 
 
 class ApiError(Exception):

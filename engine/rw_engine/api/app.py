@@ -14,7 +14,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.cors import CORSMiddleware
 
 from rw_engine import __version__
-from rw_engine.api import admin_users, auth, jobs, media, setup, totp
+from rw_engine.api import admin_users, auth, events, jobs, media, setup, totp
 from rw_engine.api.middleware import BodySizeLimitMiddleware, TokenAuthMiddleware
 from rw_engine.auth.lockout import LockoutPolicy
 from rw_engine.auth.passwords import PasswordHasher
@@ -24,13 +24,24 @@ from rw_engine.config import Settings
 from rw_engine.crypto import keys
 from rw_engine.crypto.field import FieldCipher
 from rw_engine.errors import ApiError, ErrorCode, error_body
+from rw_engine.pipeline.events import EventHub
+from rw_engine.pipeline.runner import JobRunner
+from rw_engine.pipeline.stages import Pipeline
 from rw_engine.storage import migrate
 from rw_engine.storage.db import open_database
 
 log = logging.getLogger(__name__)
 
 #: Every router the app serves. Register new routers here: the RBAC test walks this list.
-ROUTERS = (setup.router, auth.router, totp.router, admin_users.router, media.router, jobs.router)
+ROUTERS = (
+    setup.router,
+    auth.router,
+    totp.router,
+    admin_users.router,
+    media.router,
+    jobs.router,
+    events.router,
+)
 
 
 class HealthResponse(BaseModel):
@@ -38,7 +49,9 @@ class HealthResponse(BaseModel):
     version: str
 
 
-def create_app(settings: Settings, *, clock: Clock = system_clock) -> FastAPI:
+def create_app(
+    settings: Settings, *, clock: Clock = system_clock, pipeline: Pipeline | None = None
+) -> FastAPI:
     if settings.session_token is None:
         raise ValueError("RW_SESSION_TOKEN must be set")
 
@@ -51,11 +64,17 @@ def create_app(settings: Settings, *, clock: Clock = system_clock) -> FastAPI:
         db.dispose()
         raise
 
+    events_hub = EventHub()
+    runner = JobRunner(db, settings, events_hub, clock=clock, pipeline=pipeline)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # The runner works only while the app serves: start recovers the previous run's jobs.
+        runner.start()
         try:
             yield
         finally:
+            runner.stop()
             db.dispose()
 
     app = FastAPI(
@@ -73,6 +92,8 @@ def create_app(settings: Settings, *, clock: Clock = system_clock) -> FastAPI:
     app.state.clock = clock
     app.state.session_policy = SessionPolicy.from_settings(settings)
     app.state.lockout_policy = LockoutPolicy.from_settings(settings)
+    app.state.events = events_hub
+    app.state.runner = runner
 
     @app.exception_handler(ApiError)
     async def _api_error(_: Request, exc: ApiError) -> JSONResponse:

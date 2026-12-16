@@ -28,6 +28,15 @@ class JobStatus(StrEnum):
     CANCELLED = "CANCELLED"
 
 
+class JobStage(StrEnum):
+    """Processing stages of a RUNNING job, in order (TODO.md E6.3)."""
+
+    PROBE = "PROBE"
+    ANALYZE_VIDEO = "ANALYZE_VIDEO"
+    ANALYZE_AUDIO = "ANALYZE_AUDIO"
+    RENDER = "RENDER"
+
+
 class LoginNext(StrEnum):
     """What the client must do after a correct password (TODO.md E3.3)."""
 

@@ -64,5 +64,14 @@
   "MEDIA_DECODE_FAILED": "Nie udało się zdekodować pliku – może być uszkodzony. Przetwarzanie przerwano, nic nie zostało zapisane.",
   "JOB_NOTHING_TO_DO": "Wybierz, co ma zostać zamaskowane: twarze lub dane wrażliwe w mowie. W pliku MP3 można maskować tylko dane w mowie.",
   "REPORTER_NOT_FOUND": "Wybrany reporter (nr {{id}}) nie istnieje. Odśwież listę reporterów.",
+  "JOB_NOT_FOUND": "Nie znaleziono zadania. Mogło zostać usunięte albo nie masz do niego dostępu.",
+  "JOB_NOT_CANCELLABLE": "Tego zadania nie można już anulować, bo zostało zakończone.",
+  "JOB_NOT_DONE": "Wynik nie jest jeszcze gotowy – zadanie nie zostało zakończone pomyślnie.",
+  "JOB_OUTPUT_GONE": "Wynik tego zadania nie jest już dostępny (został wyeksportowany lub usunięty).",
+  "JOB_INTERRUPTED": "Przetwarzanie zostało przerwane, bo program został zamknięty. Utwórz zadanie ponownie.",
+  "EXPORT_PATH_INVALID": "Nieprawidłowe miejsce zapisu. Wybierz plik w oknie zapisu.",
+  "EXPORT_FOLDER_NOT_FOUND": "Folder docelowy nie istnieje.",
+  "EXPORT_EXTENSION_MISMATCH": "Plik wynikowy musi mieć rozszerzenie „{{expected}}”.",
+  "EXPORT_SOURCE_OVERWRITE": "Nie można zapisać wyniku w miejscu oryginalnego nagrania – oryginał zostałby utracony.",
   "REPORTER_NOT_READY": "Wybrany reporter (nr {{id}}) nie ma jeszcze zdjęcia referencyjnego, więc nie może zostać wykluczony z rozmycia."
 }
