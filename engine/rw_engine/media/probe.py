@@ -42,6 +42,7 @@ class VideoInfo:
     r_fps: Fraction | None  # FFmpeg's base ("real") rate: the smallest common frame step
     is_vfr: bool
     bit_rate: int | None  # bits per second, if the file states it
+    frame_count: int | None = None  # from the container header (E6.1); None if it doesn't say
 
     @property
     def display_width(self) -> int:
@@ -86,10 +87,16 @@ def timestamps_vary(timestamps: Iterable[int]) -> bool | None:
     return any(abs(step - median) > tolerance for step in steps)
 
 
+def normalize_rotation(degrees: float) -> int:
+    """FFmpeg's display-matrix angle (counter-clockwise, any sign, e.g. -90 for an iPhone held
+    upright) as 0, 90, 180 or 270 counter-clockwise."""
+    return round(degrees / 90) * 90 % 360
+
+
 def _rotation(container: InputContainer, stream: av.VideoStream) -> int:
     """Display rotation from the first decoded frame (PyAV exposes the display matrix there)."""
     frame = next(container.decode(stream))
-    return round(frame.rotation / 90) * 90 % 360
+    return normalize_rotation(frame.rotation)
 
 
 def _video(container: InputContainer, stream: av.VideoStream) -> VideoInfo:
@@ -106,6 +113,7 @@ def _video(container: InputContainer, stream: av.VideoStream) -> VideoInfo:
         r_fps=Fraction(base.numerator, base.denominator) if base is not None else None,
         is_vfr=is_vfr,
         bit_rate=ctx.bit_rate or None,
+        frame_count=stream.frames or None,
     )
 
 

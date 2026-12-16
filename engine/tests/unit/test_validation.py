@@ -375,4 +375,6 @@ def test_input_spec_documents_every_rule_code() -> None:
     intake = {E.MEDIA_UNREADABLE, E.MEDIA_PATH_INVALID, E.MEDIA_FILE_NOT_FOUND, E.MEDIA_NOT_A_FILE}
     intake_codes = {c.value for c in intake | {E.MEDIA_VALIDATION_FAILED}}
     assert intake_codes <= documented, intake_codes - documented
-    assert {c.value for c in ErrorCode if c.value.startswith("MEDIA_")} == used | intake_codes
+    # MEDIA_DECODE_FAILED is raised while decoding (E6.1, mid-job), never at import.
+    decoding = {E.MEDIA_DECODE_FAILED.value}
+    assert {c.value for c in ErrorCode if c.value.startswith("MEDIA_")} == used | intake_codes | decoding

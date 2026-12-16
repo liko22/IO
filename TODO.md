@@ -362,9 +362,22 @@ List of reporters (name, number of photos, "gotowy" status), add/rename/delete, 
 
 ### E6 — FFmpeg video/audio pipeline (milestone item 6)
 
-#### [ ] E6.1 Decoder · P0 · deps: E5.1
+#### [x] E6.1 Decoder · P0 · deps: E5.1
 `media/decode.py`: a video frame iterator yielding `(frame_index, pts_ms, bgr ndarray)` with rotation applied, and an audio decoder giving (a) the full track as float32 mono 16 kHz for ASR and (b) the original-rate multichannel float32 for rendering. Memory stays bounded (streaming) for 30-min inputs.
-- [ ] Tests: frame count and timestamps match the probe for every fixture. Audio duration matches within ±1 audio frame.
+- [x] Tests: frame count and timestamps match the probe for every fixture. Audio duration matches within ±1 audio frame.
+  *(`tests/integration/test_decode.py` and `tests/unit/test_rotate.py`, 54 tests.*
+  - *Frame count equals the probe's new `VideoInfo.frame_count`; `pts_ms` equals the demuxed packet pts; CFR and VFR steps checked.*
+  - *Frames are BGR (colour check) and upright: the marker lands in the right corner for rotations 90, -90 (iPhone) and 180.*
+  - *Audio: ASR track and chunks within one codec frame of the length; tone and amplitude kept; PCM s16 scaled.*
+  - *Streaming: earlier frames and chunks are freed (weakref check).*
+  - *Mutations caught: no rotation, RGB instead of BGR, holding every frame, wrong s16 scale.)*
+- [ ] Real portrait phone clip shows upright *(needs human: no licensed phone clip in the repo; the convention is checked against FFmpeg's documented display-matrix semantics)*.
+- Notes for E6.2:
+  - **`VideoFrame`** keeps the exact `pts` and `time_base`; reuse them when encoding so VFR timing survives. `pts_ms` is floored and only for analysis.
+  - **Frames come out rotated upright.** The output should be written upright with no rotation flag (assumed), or rotated back with the flag kept. Decide in E6.2.
+  - **`AudioChunk.pts`** is in samples. An MP3's first chunk starts at 1105 samples (LAME delay, 25 ms); AAC/PCM start at 0.
+  - **Timestamps:** `index_entries` hold DTS, not pts (HEVC starts at -1024). The probe's VFR check uses them, which is fine because only the step spacing matters. Use demuxed packet pts for presentation times.
+  - **`MEDIA_DECODE_FAILED`** is raised mid-stream; the runner must treat it as a failed job (fail closed, no partial output).
 
 #### [ ] E6.2 Encoder/muxer · P0 · deps: E6.1
 `media/encode.py`: writes the output **in the same container** as the input, with the same resolution, fps (time base preserved) and approximate bitrate. Video encoder chosen from an ordered list based on `av.codecs_available` (H.264: `libx264` → `libopenh264` → `h264_mf`; HEVC: `libx265` → `hevc_mf` → fall back to H.264 with warning `OUTPUT_CODEC_FALLBACK`, per Q2). Audio: AAC for MP4/MOV, MP3 for MP3 (`libmp3lame` or the best available). Any GPL encoder in use is logged in LICENSES.md.
