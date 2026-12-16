@@ -14,6 +14,7 @@ from hypothesis import strategies as st
 from rw_engine.errors import EngineError, ErrorCode
 from rw_engine.media import probe as probe_mod
 from rw_engine.media.probe import MediaInfo, probe
+from rw_engine.media.validation import has_errors, validate
 from tests.media import RAW_FILES, VALID_CLIPS, ClipSpec, MediaFixtures, has_encoder, write_clip
 
 
@@ -148,3 +149,35 @@ def test_vfr_rule_on_timestamps(timestamps: list[int], vfr: bool) -> None:
 def test_vfr_rule_needs_enough_timestamps() -> None:
     assert probe_mod.timestamps_vary([0, 40]) is None
     assert probe_mod.timestamps_vary([]) is None
+
+
+# --- probe → validate on real files (E5.2) ------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", sorted(VALID_CLIPS))
+def test_generated_valid_clips_pass_validation(media: MediaFixtures, name: str) -> None:
+    spec = media.spec(name)
+    _needs(spec)
+    issues = validate(probe(media.path(name)), media.path(name))
+    assert not has_errors(issues), issues
+    expected = set()
+    if spec.vfr:
+        expected.add(ErrorCode.MEDIA_VFR)
+    if spec.video_codec and not spec.audio_codec:
+        expected.add(ErrorCode.MEDIA_NO_AUDIO)
+    assert {i.code for i in issues} == expected
+
+
+def test_480p_clip_is_rejected_for_resolution(media: MediaFixtures) -> None:
+    path = media.path("h264_480p.mp4")
+    issues = validate(probe(path), path)
+    assert [(i.code, i.params) for i in issues] == [
+        (ErrorCode.MEDIA_RESOLUTION_TOO_LOW, {"width": 640, "height": 480, "min_short_edge": 720})
+    ]
+
+
+def test_mov_content_with_mp4_name_is_a_mismatch(media: MediaFixtures, tmp_path: Path) -> None:
+    renamed = tmp_path / "wywiad.mp4"
+    shutil.copyfile(media.path("h264_1080p_pcm.mov"), renamed)
+    issues = validate(probe(renamed), renamed)
+    assert [i.code for i in issues] == [ErrorCode.MEDIA_EXTENSION_MISMATCH]

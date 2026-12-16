@@ -37,5 +37,20 @@
   "LAST_ADMIN": "Nie można odebrać uprawnień ani dezaktywować ostatniego aktywnego administratora.",
   "CURRENT_PASSWORD_INVALID": "Obecne hasło jest nieprawidłowe.",
   "PASSWORD_REUSED": "Nowe hasło musi być inne niż obecne.",
-  "MEDIA_UNREADABLE": "Nie udało się odczytać pliku. Może być uszkodzony, pusty albo nie jest plikiem wideo ani audio."
+  "MEDIA_UNREADABLE": "Nie udało się odczytać pliku. Może być uszkodzony, pusty albo nie jest plikiem wideo ani audio.",
+  "MEDIA_CONTAINER_UNSUPPORTED": "Nieobsługiwany format pliku ({{container}}). Obsługiwane są pliki MP4, MOV i MP3.",
+  "MEDIA_EXTENSION_MISMATCH": "Rozszerzenie pliku „{{extension}}” nie pasuje do jego zawartości ({{container}}). Wybierz właściwy plik albo popraw rozszerzenie.",
+  "MEDIA_NO_VIDEO": "Plik MP4/MOV nie zawiera obrazu. Nagranie samego dźwięku zapisz jako MP3.",
+  "MEDIA_VIDEO_CODEC_UNSUPPORTED": "Nieobsługiwany kodek wideo ({{codec}}). Obsługiwane są H.264 i H.265 (HEVC).",
+  "MEDIA_RESOLUTION_TOO_LOW": "Rozdzielczość {{width}}×{{height}} jest za niska – krótszy bok obrazu musi mieć co najmniej {{min_short_edge}} pikseli.",
+  "MEDIA_RESOLUTION_TOO_HIGH": "Rozdzielczość {{width}}×{{height}} jest za wysoka – obsługiwane jest najwyżej {{max_long_edge}}×{{max_short_edge}} pikseli (4K).",
+  "MEDIA_FPS_OUT_OF_RANGE": "Liczba klatek na sekundę ({{fps, number}}) jest poza obsługiwanym zakresem {{min_fps}}–{{max_fps}}.",
+  "MEDIA_VFR": "Nagranie ma zmienną liczbę klatek na sekundę (typowe dla nagrań z telefonu). Można je przetworzyć.",
+  "MEDIA_MULTIPLE_VIDEO_STREAMS": "Plik zawiera kilka ścieżek wideo ({{count}}). Przetworzona zostanie tylko pierwsza z nich.",
+  "MEDIA_NO_AUDIO": "Nagranie nie zawiera dźwięku. Przetworzony zostanie tylko obraz.",
+  "MEDIA_AUDIO_CODEC_UNSUPPORTED": "Nieobsługiwany kodek dźwięku ({{codec}}). Obsługiwane są AAC, MP3 i PCM.",
+  "MEDIA_AUDIO_PARAMS_UNSUPPORTED": "Nieobsługiwane parametry dźwięku MP3 ({{sample_rate, number}} Hz, kanały: {{channels}}). Obsługiwane jest próbkowanie 16–48 kHz, mono lub stereo.",
+  "MEDIA_DURATION_TOO_SHORT": "Plik trwa {{actual}} – minimalna długość to {{min}}.",
+  "MEDIA_DURATION_TOO_LONG": "Plik trwa {{actual}} – maksymalna długość to {{max}}.",
+  "MEDIA_FILE_TOO_LARGE": "Plik ma {{actual}} – maksymalny rozmiar to {{max}}."
 }

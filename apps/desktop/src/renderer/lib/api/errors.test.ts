@@ -45,3 +45,36 @@ it("engine params can't override t() options", () => {
   const error = new ApiError(500, 'INTERNAL_ERROR', { ns: 'pages', lng: 'en', keySeparator: '_' });
   expect(errorMessage(error)).toBe('Wystąpił nieoczekiwany błąd silnika przetwarzania.');
 });
+
+it('formats *_s params as durations and *_bytes params as file sizes', () => {
+  expect(
+    errorMessage(new ApiError(422, 'MEDIA_DURATION_TOO_LONG', { actual_s: 2040, max_s: 1800 })),
+  ).toBe('Plik trwa 34 min – maksymalna długość to 30 min.');
+  expect(
+    errorMessage(new ApiError(422, 'MEDIA_DURATION_TOO_SHORT', { actual_s: 0.4, min_s: 1 })),
+  ).toBe('Plik trwa 0,4 s – minimalna długość to 1 s.');
+  expect(
+    errorMessage(
+      new ApiError(422, 'MEDIA_FILE_TOO_LARGE', {
+        actual_bytes: 12 * 1024 ** 3,
+        max_bytes: 10 * 1024 ** 3,
+      }),
+    ),
+  ).toBe('Plik ma 12 GB – maksymalny rozmiar to 10 GB.');
+});
+
+it('formats media numbers the Polish way', () => {
+  expect(
+    errorMessage(
+      new ApiError(422, 'MEDIA_FPS_OUT_OF_RANGE', { fps: 119.88, min_fps: 15, max_fps: 60 }),
+    ),
+  ).toBe('Liczba klatek na sekundę (119,88) jest poza obsługiwanym zakresem 15–60.');
+  expect(
+    errorMessage(
+      new ApiError(422, 'MEDIA_AUDIO_PARAMS_UNSUPPORTED', { sample_rate: 96000, channels: 6 }),
+    ),
+  ).toContain('(96 000 Hz, kanały: 6)'); // Polish groups digits with a no-break space
+  expect(errorMessage(new ApiError(422, 'MEDIA_MULTIPLE_VIDEO_STREAMS', { count: 3 }))).toBe(
+    'Plik zawiera kilka ścieżek wideo (3). Przetworzona zostanie tylko pierwsza z nich.',
+  );
+});

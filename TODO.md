@@ -57,7 +57,7 @@ E0 (foundation) and E10 (integration + demo) are what make 1–9 demonstrable.
 
 - Q1: Should the reporter's *own registered name* be exempt from beeping when spoken? (default: **no**, it gets beeped too; fail-closed)
 - Q2: Is output H.264 acceptable for H.265 input if the PyAV wheel lacks an HEVC encoder? (default: yes, logged as a warning)
-- Q3: Are the input parameters in D15/E5.2 accepted? (default: yes)
+- Q3: Are the input parameters in D15/E5.2 accepted? (default: yes) → the values marked *assumed — confirm* in [docs/INPUT_SPEC.md](docs/INPUT_SPEC.md)
 - Q4: The PyAV 19.1 wheel bundles an FFmpeg build **configured with GPL components (libx264/libx265)**, so the engine ships GPL code whichever encoder we call. Is that acceptable for this university project? If not, the only clean fix is a custom LGPL FFmpeg build for PyAV (costly; would go to the backlog). (default until answered: accept, and record it in LICENSES.md; for output prefer `libx264`/`libx265` for quality, falling back to `h264_mf`/`hevc_mf`; decide before E6.2)
 
 ## Human-only tasks (no agent can do these)
@@ -303,7 +303,7 @@ Enrollment screen: QR image (inline SVG, `role="img"`, Polish `aria-label`), the
   - **`is_vfr`** comes from the sample-index timestamps (header only, nothing decoded), with a tolerance of max(1 tick, 1 %). `avg_fps` and `r_fps` are exact `Fraction`s.
   - Only the container header, the sample index and the first video frame (for rotation) are read.
 
-#### [ ] E5.2 Input validation rules + spec doc · P0 · deps: E5.1
+#### [x] E5.2 Input validation rules + spec doc · P0 · deps: E5.1
 A pure function `validate(info, path) -> list[ValidationIssue]` (error/warning, code, params), table-driven. Rules (D15; *assumed* = not stated in the requirements):
 
 | Rule | Value | Code |
@@ -320,8 +320,14 @@ A pure function `validate(info, path) -> list[ValidationIssue]` (error/warning, 
 | Multiple video streams | first is used, warning | `MEDIA_MULTIPLE_VIDEO_STREAMS` |
 
 `docs/INPUT_SPEC.md` documents this table (this is the "założenia formatowe/parametryczne" deliverable).
-- [ ] Unit tests: one passing case and one failing case per rule, with boundary values (719/720, 1800/1801 s, …). Hypothesis test: `validate` never raises.
-- [ ] Every code has a Polish message with parameters in i18n (e.g. "Plik trwa 34 min – maksymalna długość to 30 min.").
+- [x] Unit tests: one passing case and one failing case per rule, with boundary values (719/720, 1800/1801 s, …). Hypothesis test: `validate` never raises. *(`tests/unit/test_validation.py`, 80 tests; Hypothesis with 300 arbitrary `MediaInfo`s. Probe → validate also runs on the real fixtures. Mutations caught: `<=` on the 720 px boundary, a missing cover-art skip, a missing extension rule.)*
+- [x] Every code has a Polish message with parameters in i18n (e.g. "Plik trwa 34 min – maksymalna długość to 30 min."). *(15 codes. The renderer formats any `*_s` param as a duration and any `*_bytes` param as a size; `errors.test.ts` checks exactly that sentence.)*
+- Decisions (user, 16.12): an audio-only MP4/MOV is an error (`MEDIA_NO_VIDEO`); "video" streams in an MP3 (cover art) are ignored; 10 GB means 10 GiB.
+- Notes for E5.3:
+  - **`validate(info, path)`** returns `ValidationIssue(severity, code, params)` in rule order; `has_errors(issues)` decides whether the import is refused. Warnings are returned along with the import.
+  - **Params never contain the path.**
+  - **`docs/INPUT_SPEC.md`** is the "założenia formatowe/parametryczne" deliverable. A test fails if a rule code is missing from it.
+  - Classification is in `container_kind`.
 
 #### [ ] E5.3 Import API · P0 · deps: E5.2, E3.4
 `POST /media/probe {path}` → `{info, issues}` (read-only, nothing stored). `POST /jobs {path, settings}` re-probes and re-validates (never trusts the client), creates a `jobs` row, and enqueues it (E6.3). Settings: `faces: bool`, `audio_pii: bool`, `reporter_ids: [..]`, `language: auto|pl|en`. Paths must be absolute, exist, and be regular files. Symlinks are resolved and checked.
