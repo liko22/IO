@@ -475,10 +475,31 @@ List of reporters (name, number of photos, "gotowy" status), add/rename/delete, 
   - **Speed:** about 200 ms per detection. A 30-min 25 fps clip at `detect_every_n=2` means about 75 min of detection, so E7.4 should report progress per detected frame and consider thread tuning.
   - **Build it** with `ScrfdDetector.from_settings(settings)`. The model's SHA-256 is verified once per process through `ModelStore`.
 
-#### [ ] E7.2 Tracker + temporal coverage · P0 · deps: E7.1
+#### [x] E7.2 Tracker + temporal coverage · P0 · deps: E7.1
 `vision/tracker.py`: an IoU-based tracker (ByteTrack-style two-stage matching; implement it here, don't copy it) with stable track IDs, detection every `detect_every_n` frames (default **2**, config) with linear interpolation of boxes in between, and **persistence of 0.5 s** after the last detection (keeps the mask in place to prevent "blinking"). Boxes are expanded by **25 %** and clipped to the frame.
-- [ ] Unit tests on synthetic box sequences: ID stays stable while moving, a gap ≤ 0.5 s stays masked, crossing tracks don't swap IDs in the simple case.
-- [ ] Integration: a moving pasted face across 3 s → **every** frame has a mask covering ≥ 80 % of the face (the exposure-rate check).
+- [x] Unit tests on synthetic box sequences: ID stays stable while moving, a gap ≤ 0.5 s stays masked, crossing tracks don't swap IDs in the simple case.
+- [x] Integration: a moving pasted face across 3 s → **every** frame has a mask covering ≥ 80 % of the face (the exposure-rate check).
+  *(`tests/unit/test_tracker.py` (18 tests):*
+  - *IDs stay stable while moving, for two faces at once, and when crossing; an accelerating face keeps its ID only because of the velocity prediction;*
+  - *a 0.4 s gap keeps the ID, 0.6 s starts a new one; weak detections continue tracks and start their own;*
+  - *interpolation is exact in time, also with uneven (VFR) timestamps; hold is ±500 ms inclusive, nothing at ±501 ms;*
+  - *exact expansion and clipping; Hypothesis: masks stay in the frame and cover every detection.*
+
+  *`tests/integration/test_tracker_coverage.py` (`models`): a real portrait crosses a 720p frame for 3 s with SCRFD every 2nd frame. Coverage is **100 % on all 75 frames**; with every 3rd detection missed it is still at least 94 %.*
+
+  *Mutations caught: no prediction, persistence 0, no expansion, no pre-roll, hold instead of interpolate. The simple crossing case passes even without the prediction (a parameter search found no crossing where only prediction helps), so the accelerating-face test is what checks the prediction.)*
+- Decisions (user, 16.12):
+  - **Expansion:** boxes grow by 25 % of the width on each side, 40 % of the height above, 25 % below, then are clipped;
+  - **pre-roll:** each track's first box is held 0.5 s backwards, like the 0.5 s persistence.
+- Assumed — confirm:
+  - **ByteTrack values:** high score 0.6, match IoU 0.3, low-score match IoU 0.5;
+  - **greedy matching** (highest IoU first) instead of the Hungarian algorithm;
+  - **weak detections** (0.35–0.6) also start tracks, unlike ByteTrack, so every detection is masked;
+  - **splitting over merging:** a face jumping too far to predict starts a new track (both are masked). Merging different people could move a reporter's exemption to someone else (E8.2).
+- Notes for E7.3/E7.4/E8.2:
+  - **Stage loop:** on every `face_detect_every_n`-th frame run `tracker.update(index, pts_ms, detector.detect(frame))`; after the pass build `MaskTimeline(tracker.tracks(), w, h, TrackerSettings.from_settings(s))`; in RENDER call `timeline.boxes_at(frame.pts_ms)` to get `TrackBox(track_id, box)`, expanded and clipped.
+  - **Track ids** are what E8.2 marks as "reporter" (skip those boxes).
+  - **`coverage()`** in `test_tracker_coverage.py` measures exposure; reuse it for the E7.4 end-to-end check.
 
 #### [ ] E7.3 Blur renderer · P0 · deps: E7.2
 `vision/blur.py` (D6): elliptical, feathered mask over the expanded box. Inside it: downscale the region to ≤ 12 px on its long side, upscale, then Gaussian blur with **σ ≥ 0.15 × box width**, then additive Gaussian noise (σ ≈ 10 levels, seeded per track), so detail is destroyed rather than merely softened. Vectorized with NumPy/OpenCV, no per-pixel Python loops.

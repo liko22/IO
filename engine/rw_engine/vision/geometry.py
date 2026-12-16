@@ -64,3 +64,27 @@ def distance2kps(centers: Floats, distances: Floats) -> Floats:
     """SCRFD landmark decoding: distances (N, 2K) as (dx, dy) pairs → (N, K, 2) points."""
     offsets = distances.reshape(distances.shape[0], -1, 2)
     return (centers[:, None, :] + offsets).astype(np.float32)
+
+
+def expand_box(box: Box, side: float, top: float, bottom: float) -> Box:
+    """Grow `box` by `side` × width left and right, `top` × height above, `bottom` × height below."""
+    x1, y1, x2, y2 = box
+    w, h = x2 - x1, y2 - y1
+    return (x1 - side * w, y1 - top * h, x2 + side * w, y2 + bottom * h)
+
+
+def clip_box(box: Box, width: int, height: int) -> Box | None:
+    """`box` limited to the frame; None if nothing of it is inside."""
+    x1, y1 = max(0.0, box[0]), max(0.0, box[1])
+    x2, y2 = min(float(width), box[2]), min(float(height), box[3])
+    return (x1, y1, x2, y2) if x2 > x1 and y2 > y1 else None
+
+
+def lerp_box(a: Box, b: Box, t: float) -> Box:
+    """Linear interpolation: t = 0 gives `a`, t = 1 gives `b`."""
+    return (
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+        a[3] + (b[3] - a[3]) * t,
+    )
