@@ -501,10 +501,26 @@ List of reporters (name, number of photos, "gotowy" status), add/rename/delete, 
   - **Track ids** are what E8.2 marks as "reporter" (skip those boxes).
   - **`coverage()`** in `test_tracker_coverage.py` measures exposure; reuse it for the E7.4 end-to-end check.
 
-#### [ ] E7.3 Blur renderer · P0 · deps: E7.2
+#### [x] E7.3 Blur renderer · P0 · deps: E7.2
 `vision/blur.py` (D6): elliptical, feathered mask over the expanded box. Inside it: downscale the region to ≤ 12 px on its long side, upscale, then Gaussian blur with **σ ≥ 0.15 × box width**, then additive Gaussian noise (σ ≈ 10 levels, seeded per track), so detail is destroyed rather than merely softened. Vectorized with NumPy/OpenCV, no per-pixel Python loops.
-- [ ] **De-identification test (`models`):** for each fixture face after blurring, SCRFD finds no face (score < 0.35) **and** ArcFace cosine similarity to the original < 0.25.
-- [ ] Pixels outside all masks are unchanged before encoding (exact array equality test).
+- [x] **De-identification test (`models`):** for each fixture face after blurring, SCRFD finds no face (score < 0.35) **and** ArcFace cosine similarity to the original < 0.25.
+- [x] Pixels outside all masks are unchanged before encoding (exact array equality test).
+  *(`tests/integration/test_deidentification.py`: for all 8 NASA portraits, **SCRFD finds no face after the blur** and the ArcFace cosine to the original is **−0.057…0.051**. That's measured at the original landmarks, the attacker's best alignment. A sanity check shows the measure works: unblurred same-person pairs score > 0.5 (0.67–0.71).*
+
+  *`tests/unit/test_blur.py` (11):*
+  - *pixels outside all masks are exactly equal, box corners included; the input is not modified;*
+  - *alpha = 1 on the whole tight face box, with the soft edge outside the ellipse;*
+  - *detail destroyed (Laplacian variance < 1 %), right up to the frame edge;*
+  - *the 12-cell mosaic step on its own; deterministic noise per track and frame.*
+
+  *`tests/unit/test_face_embedder_unit.py` (8).*
+
+  *Mutations caught: a weak blur, an ellipse built from the clipped box, the feather inside the ellipse, blurring in place, a 64-cell mosaic. The 64-cell mosaic doesn't break de-identification: the σ = 0.15 × width blur alone already suffices, so the mosaic is extra margin. It is caught by the isolated mosaic test.)*
+- Decision (user, 16.12): the ArcFace embedder (`vision/face_embedder.py`: 5-point alignment, `w600k_r50.onnx`, L2-normalised) was built here, so the DoD's similarity check could run. E7.5 keeps the quality score and the genuine/impostor test.
+- Notes for E7.4:
+  - **Call:** `blur_faces(frame.image, timeline.boxes_at(frame.pts_ms), frame.index, BlurSettings.from_settings(s))`. It returns a new array.
+  - **`TrackBox.extent`** (unclipped) shapes the ellipse, and `box` is the pixel region. A whole-frame fail-closed mask can reuse it with `extent` = the frame scaled ×1.5, so the ellipse covers the corners.
+  - **The soft edge lies outside the ellipse.** With E7.2's expansion, the detector's face box always sits at full strength.
 
 #### [ ] E7.4 Face stage + fail-closed · P0 · deps: E7.3, E6.3
 `pipeline/stages/faces.py`: decode → detect/track → blur (skipping tracks marked reporter, see E8.2) → frames to the encoder. If the detector raises or returns invalid output on a frame → **blur the whole frame**, `stats.fail_closed_frames += 1`. Stats: unique face tracks, masked tracks, and seconds of exposure masked.
@@ -513,6 +529,7 @@ List of reporters (name, number of photos, "gotowy" status), add/rename/delete, 
 
 #### [ ] E7.5 Face embedder (ArcFace) · P0 · deps: E7.1
 `vision/face_embedder.py` implementing `FaceEmbedder`: 5-point similarity alignment to the standard 112×112 ArcFace template, `w600k_r50.onnx`, L2-normalized 512-d output. Quality score = detection score × size factor × sharpness.
+- *Partly done in E7.3: `vision/face_embedder.py` (`ArcFaceEmbedder`, `alignment_matrix`, `cosine`) exists with unit tests. Same-person pairs already measure 0.67–0.71 and aldrin↔glenn 0.11. Remaining: the quality score and this test.*
 - [ ] Tests (`models`): same astronaut across two photos → cosine > 0.5. Different people → < 0.3 (report the actual values in the test output).
 
 ### E8 — Reporter exclusion by photo (milestone item 9)

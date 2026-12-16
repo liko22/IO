@@ -100,7 +100,8 @@ class Track:
 @dataclass(frozen=True, slots=True)
 class TrackBox:
     track_id: int
-    box: Box  # expanded and clipped to the frame
+    box: Box  # expanded and clipped to the frame: the pixels to process
+    extent: Box  # expanded, NOT clipped: the mask's shape (an ellipse must not shrink at frame edges)
 
 
 def _greedy_match(
@@ -206,5 +207,5 @@ class MaskTimeline:
             grown = expand_box(self._box_of(track, pts_ms), s.expand_side, s.expand_top, s.expand_bottom)
             clipped = clip_box(grown, self.width, self.height)
             if clipped is not None:
-                result.append(TrackBox(track.id, clipped))
+                result.append(TrackBox(track.id, clipped, grown))
         return result

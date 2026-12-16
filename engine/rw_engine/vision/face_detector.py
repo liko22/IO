@@ -18,8 +18,7 @@ frame it couldn't analyse; the caller blurs the whole frame (AGENTS.md §6.2).
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
-from typing import Any, Protocol
+from typing import Any
 
 import cv2
 import numpy as np
@@ -28,6 +27,7 @@ import numpy.typing as npt
 from rw_engine.config import Settings
 from rw_engine.models.manifest import ModelIntegrityError, ModelStore
 from rw_engine.vision.geometry import anchor_centers, distance2bbox, distance2kps, nms
+from rw_engine.vision.onnx import OnnxSession, load_session
 from rw_engine.vision.types import FaceDetection, FaceDetectorError
 
 log = logging.getLogger(__name__)
@@ -39,26 +39,6 @@ LANDMARKS = 5
 #: SCRFD input normalisation (InsightFace reference): (pixel − mean) / std, RGB.
 INPUT_MEAN = 127.5
 INPUT_STD = 128.0
-
-
-class OnnxSession(Protocol):
-    """The part of `onnxruntime.InferenceSession` the detector uses (tests pass a stub)."""
-
-    def get_inputs(self) -> Sequence[Any]: ...
-
-    def run(self, output_names: list[str] | None, input_feed: dict[str, Any]) -> list[Any]: ...
-
-
-def _load_session(store: ModelStore, threads: int) -> OnnxSession:
-    import onnxruntime as ort  # heavy import, only when a detector is built
-
-    options = ort.SessionOptions()
-    options.intra_op_num_threads = threads
-    options.log_severity_level = 3  # errors only
-    session: OnnxSession = ort.InferenceSession(
-        str(store.path(MODEL_PATH)), sess_options=options, providers=["CPUExecutionProvider"]
-    )
-    return session
 
 
 class ScrfdDetector:
@@ -86,7 +66,9 @@ class ScrfdDetector:
     @classmethod
     def from_settings(cls, settings: Settings, store: ModelStore | None = None) -> ScrfdDetector:
         """Loads the SHA-256-verified model. Raises ModelIntegrityError if it is missing."""
-        session = _load_session(store or ModelStore.from_settings(settings), settings.onnx_intra_op_threads)
+        session = load_session(
+            store or ModelStore.from_settings(settings), MODEL_PATH, settings.onnx_intra_op_threads
+        )
         return cls(
             session,
             input_size=settings.face_det_input,

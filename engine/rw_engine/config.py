@@ -87,6 +87,14 @@ class Settings(BaseSettings):
     track_high_score: float = Field(default=0.6, gt=0, lt=1)
     track_match_iou: float = Field(default=0.3, gt=0, lt=1)
     track_low_match_iou: float = Field(default=0.5, gt=0, lt=1)
+    # Face blur (TODO.md E7.3, D6): mosaic to ≤ 12 px on the long side, Gaussian σ ≥ 0.15 × mask
+    # width, additive noise σ ≈ 10 grey levels. Feather: soft edge outside the ellipse (relative
+    # radius). Seed: makes the noise reproducible for tests and re-runs.
+    blur_cells: int = Field(default=12, ge=2, le=64)
+    blur_sigma_ratio: float = Field(default=0.15, ge=0.15, le=1.0)
+    blur_noise_sigma: float = Field(default=10.0, ge=0, le=64)
+    blur_feather: float = Field(default=0.15, ge=0, le=1)
+    blur_seed: int = Field(default=0, ge=0)
 
     @field_validator("db_key", "field_key")
     @classmethod
