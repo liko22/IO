@@ -139,7 +139,7 @@ def identifiers(words: list[Word]) -> list[Hit]:
                 prefix == "pl" and kind.startswith("IBAN")
             )
             result.append((kind, start - int(include_prefix and not attached), i))
-        # Unusual lengths and ASR-merged numbers still need coverage.
-        if not found and len(digits) >= 6:
-            result.append(("NUMBER_SUSPECT", start, i))
+        # Unknown numeric strings are not PII by themselves. Mask only recognized
+        # identifier formats; otherwise ordinary numbers (prices, dates, counts,
+        # addresses and statistics) would be beeped indiscriminately.
     return result
