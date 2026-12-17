@@ -1,4 +1,4 @@
-# TODO — RW Anonimizator
+# TODO — RW Pseudonimizator
 
 **Current milestone:** M1 "Foundations + first anonymization pass". **Deadline: Thu 17.12.2026.**
 **Feature freeze:** Thu 17.12 12:00. After that only fixes, the demo script and docs.
@@ -247,7 +247,7 @@ Screens: first-run "Utwórz konto administratora", login, forced password change
 ### E4 — 2FA TOTP (milestone item 5)
 
 #### [x] E4.1 TOTP service · P0 · deps: E2.1
-`pyotp`: 160-bit random secret (base32), SHA-1, **6 digits**, 30 s step, accepted window ±1 step, **replay protection** (rejects a step ≤ `totp_last_step`). Provisioning URI `otpauth://totp/RW%20Anonimizator:<login>?secret=…&issuer=RW%20Anonimizator&digits=6&period=30`. The secret is stored only field-encrypted (E2.1).
+`pyotp`: 160-bit random secret (base32), SHA-1, **6 digits**, 30 s step, accepted window ±1 step, **replay protection** (rejects a step ≤ `totp_last_step`). Provisioning URI `otpauth://totp/RW%20Pseudonimizator:<login>?secret=…&issuer=RW%20Pseudonimizator&digits=6&period=30`. The secret is stored only field-encrypted (E2.1).
 - [x] Tests: RFC 6238 SHA-1 vectors (truncated to 6 digits), window edges, replay rejected, wrong code rejected. *(plus the exact URI string, also parsed back with pyotp; per-user sealing; Hypothesis. Checked that removing the replay filter, or setting the window to 0 or 2, makes tests fail.)*
 - Notes:
   - `auth/totp.py` is pure: the caller passes `now_s`.
@@ -278,7 +278,7 @@ Screens: first-run "Utwórz konto administratora", login, forced password change
 #### [x] E4.4 UI: enrollment + verification · P0 · deps: E4.2, E1.2
 Enrollment screen: QR image (inline SVG, `role="img"`, Polish `aria-label`), the manual key grouped in 4-character blocks with a copy button, a 6-digit input (`inputmode="numeric"`, `autocomplete="one-time-code"`), then the recovery-codes screen (copy/save to a .txt file via the native dialog, and "Zapisałem kody" confirmation required). Verification screen with a "Użyj kodu zapasowego" toggle.
 - [x] Playwright: enrollment completed using codes computed with `otpauth` from the manual key. *(two enrollments plus a TOTP verify login. The recovery codes are saved through a stubbed native dialog and the file is checked on disk; the clipboard copy is checked through main.)*
-- [ ] **(needs human)** The QR scans in Google/Microsoft Authenticator on a real phone, the shown code logs in, and the account label reads "RW Anonimizator (login)". *(Partly verified by the agent: a screenshot of the real enrollment screen decodes with zxing-cpp to `otpauth://totp/RW%20Anonimizator:admin?…&issuer=RW%20Anonimizator`.)*
+- [ ] **(needs human)** The QR scans in Google/Microsoft Authenticator on a real phone, the shown code logs in, and the account label reads "RW Pseudonimizator (login)". *(Partly verified by the agent: a screenshot of the real enrollment screen decodes with zxing-cpp to `otpauth://totp/RW%20Pseudonimizator:admin?…&issuer=RW%20Pseudonimizator`.)*
 - Notes:
   - **Deviation from the spec:** the QR is an `<img>` with a `data:` URL, not inline SVG, so no engine markup is ever inserted into the DOM; it has a Polish `alt`. segno's inline SVG has no `xmlns`, so the renderer adds it (`svgDataUrl`). Without it the image doesn't render, which the E2E caught.
   - New IPC: `clipboard:write-text` and `dialog:save-text` (main picks `.txt`; ≤ 4 KB, strict schemas). See SECURITY.md.

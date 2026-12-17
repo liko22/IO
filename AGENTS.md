@@ -1,4 +1,4 @@
-# AGENTS.md — RW Anonimizator
+# AGENTS.md — RW Pseudonimizator
 
 Rules for every AI coding agent working in this repository. Read this file fully before your first
 change in a session. It is short on purpose: every line here is a rule you follow.
