@@ -35,9 +35,11 @@ def names(words: list[Word]) -> list[Hit]:
             end = i + 1
             if end < len(tokens) and (tokens[end][:1].isupper() or tokens[end].lower().endswith(SUFFIXES)):
                 end += 1
-            result.append(("NAME", i, end))
-            i = end
-            continue
+                result.append(("NAME", i, end))
+                i = end
+                continue
+            # A common first name on its own is not enough context to identify a person.
+            # Continue so a following title/surname can still be considered independently.
         titled = i > 0 and tokens[i - 1].lower() in TITLES
         if token and (titled or (token[0].isupper() and lower.endswith(SUFFIXES))):
             result.append(("NAME", i, i + 1))

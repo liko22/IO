@@ -103,6 +103,14 @@ def test_title() -> None:
     assert ("NAME", 1, 2) in names(words("pani Kowalska mówi"))
 
 
+def test_a_first_name_without_a_surname_is_not_masked() -> None:
+    assert names(words("Anna przyszła dzisiaj")) == []
+
+
+def test_a_common_number_without_an_identifier_pattern_is_not_masked() -> None:
+    assert identifiers(words("w roku 2026 sprzedano 1234567 biletów za 450 zł")) == []
+
+
 def test_gaps() -> None:
     assert gaps([(0, 3000)], words("raz dwa")) == [(630, 3000)]
     assert Transcript([], [(0, 100)], "pl").unrecognized
