@@ -33,9 +33,7 @@ def names(words: list[Word]) -> list[Hit]:
         lower = token.lower()
         if lower in FIRST:
             end = i + 1
-            if end < len(tokens) and (
-                tokens[end][:1].isupper() or tokens[end].lower().endswith(SUFFIXES)
-            ):
+            if end < len(tokens) and (tokens[end][:1].isupper() or tokens[end].lower().endswith(SUFFIXES)):
                 end += 1
                 result.append(("NAME", i, end))
                 i = end
