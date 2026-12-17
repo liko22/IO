@@ -12,8 +12,7 @@ Quality is detection confidence multiplied by face height / 112 and variance / 1
 factors capped at one. Use the best usable observation from each of up to eight successive
 groups with quality at least 0.25. Require three usable observations, median similarity of
 at least 0.45 and a margin of 0.10 over the runner-up. The per-observation guard also
-checks intervening detections. Unconfirmed intervals are blurred immediately. A mismatch
-lasting 500 ms ends the exemption for the rest of the track. Only IDs and scores go into
+checks intervening detections at T_match − 0.1 (0.35 by default), rather than the stricter track-acceptance threshold. Unconfirmed intervals are blurred immediately. Similarity dips shorter than 500 ms are bridged instead of causing a temporary blur gap. A mismatch lasting 500 ms ends the exemption at its first observation and for the rest of the track. Only IDs and scores go into
 job statistics. Speech masking applies to all voices.
 
 ## Calibration on the repository NASA portraits (17 December 2026)

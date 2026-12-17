@@ -562,7 +562,7 @@ List of reporters (name, number of photos, "gotowy" status), add/rename/delete, 
 - [x] **Calibration (`models`):** on the NASA set, compute genuine and impostor score distributions and record them in `docs/REPORTER_MATCHING.md`. With T_match there are **0 false accepts**, and the genuine accept rate is reported (target ≥ 90 % on clean portraits).
 
 #### [~] E8.2 Integrate into the face stage · P0 · deps: E8.1, E7.4
-Matching runs per track before rendering, so reporter tracks are not blurred and everything else is. **Tracker ID-switch guard:** if a reporter track's per-segment similarity drops below `T_match − 0.1` for ≥ 0.5 s, split the track there and treat the rest as a non-reporter. Job stats get `reporter_tracks_unmasked`.
+Matching runs per track before rendering, so reporter tracks are not blurred and everything else is. **Tracker ID-switch guard:** if a reporter track's per-segment similarity drops below `T_match − 0.1` for ≥ 0.5 s, split the track there and treat the rest as a non-reporter. Dips shorter than 0.5 s do not create a temporary blur gap. Job stats get `reporter_tracks_unmasked`.
 - [x] Integration test (`models`): a synthetic clip with the reporter's portrait (photo A registered, photo B pasted in the clip) and a stranger → the reporter region is pixel-identical to the input before encoding, and the stranger is blurred.
 - [x] Test: no reporters selected in the job → everyone is blurred.
 - [ ] **(needs human)** On the H3 demo clip, the reporter stays visible and the other person is blurred throughout.
