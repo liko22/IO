@@ -19,6 +19,7 @@ import numpy.typing as npt
 from rw_engine.config import Settings
 from rw_engine.models.manifest import ModelStore
 from rw_engine.vision.onnx import OnnxSession, load_session
+from rw_engine.vision.types import FaceDetection
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +34,17 @@ ARCFACE_TEMPLATE = np.array(
 EMBEDDING_DIM = 512
 
 Embedding = npt.NDArray[np.float32]
+
+
+def quality(image: npt.NDArray[np.uint8], face: FaceDetection) -> tuple[float, float]:
+    """BGR image -> quality and Laplacian variance. Saturate at 112 px and variance 100."""
+    x, y, right, bottom = (max(0, int(v)) for v in face.box)
+    crop = image[y:bottom, x:right]
+    if not crop.size:
+        return 0.0, 0.0
+    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+    sharpness = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+    return face.score * min(1, crop.shape[0] / SIZE) * min(1, sharpness / 100), sharpness
 
 
 class FaceEmbedder(Protocol):

@@ -19,6 +19,8 @@ export function isolatedEngineEnv(): IsolatedEngineEnv {
   const dataDir = join(root, 'Dane ąęś');
   return {
     env: {
+      // Bound the CPU pools of concurrent SCRFD and ArcFace sessions during E2E.
+      RW_ONNX_INTRA_OP_THREADS: '2',
       RW_DATA_DIR: dataDir,
       RW_DB_KEY: randomBytes(32).toString('hex'),
       RW_FIELD_KEY: randomBytes(32).toString('hex'),

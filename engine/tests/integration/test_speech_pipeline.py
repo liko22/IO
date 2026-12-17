@@ -72,6 +72,7 @@ def test_speech_mask(tmp_path: Path) -> None:
     assert "44051401359" in re.sub(r"\D", "", "".join(w.text for w in words))
     output, ctx = run(src, tmp_path, AudioStage(Settings(), asr))
     assert ctx.stats["words_NAME"] >= 2 and ctx.stats["words_PESEL"] >= 1
+    assert ctx.stats["words_PHONE"] >= 1
     decoded = decode_audio_for_asr(output)
     assert decoded
     result = asr.transcribe(decoded, "pl")

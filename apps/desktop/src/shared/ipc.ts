@@ -10,6 +10,7 @@ export const IpcChannel = {
   engineStatusChanged: 'engine:status-changed',
   engineRetry: 'engine:retry',
   dialogOpenFile: 'dialog:open-file',
+  dialogSaveMedia: 'dialog:save-media',
   dialogSaveText: 'dialog:save-text',
   clipboardWriteText: 'clipboard:write-text',
 } as const;
@@ -53,6 +54,11 @@ export const OpenFileResultSchema = z.strictObject({ path: z.string().min(1) }).
 export type OpenFileResult = z.infer<typeof OpenFileResultSchema>;
 
 /** Text files the renderer may save; the extension per kind lives only in main (dialogs.ts). */
+export const SaveMediaRequestSchema = z.strictObject({
+  title: z.string().min(1).max(200),
+  extension: z.enum(['mp4', 'mov', 'mp3']),
+});
+export type SaveMediaRequest = z.infer<typeof SaveMediaRequestSchema>;
 export const SaveKindSchema = z.enum(['recoveryCodes']);
 export type SaveKind = z.infer<typeof SaveKindSchema>;
 
@@ -91,6 +97,8 @@ export interface RwApi {
   };
   dialog: {
     /** Native "open file" dialog limited to the extensions of `kind`. */
+    droppedFile(file: File): string;
+    saveMedia(request: SaveMediaRequest): Promise<OpenFileResult>;
     openFile(request: OpenFileRequest): Promise<OpenFileResult>;
     /** Native "save as" dialog; main writes `content` (UTF-8) to the chosen file. */
     saveText(request: SaveTextRequest): Promise<SaveTextResult>;

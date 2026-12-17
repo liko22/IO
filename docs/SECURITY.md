@@ -189,7 +189,8 @@ permission like everything else.
 ## Faces in video: fail closed (E7.4)
 
 - **Detection and masking:**
-  - Faces are detected on every 2nd frame.
+  - Faces are detected on every 2nd frame. If reporters are selected, the last indexed frame is also checked.
+  - Only confirmed intervals of selected tracks are exempt. See [the matching rules](REPORTER_MATCHING.md).
   - Between detections, masks are interpolated.
   - Each mask is held 0.5 s before a face's first detection and 0.5 s after its last.
   - Mask boxes are larger than the face: 25 % of the width on each side, 40 % of the height above, 25 % below.
@@ -198,6 +199,13 @@ permission like everything else.
   - the detector finds no face;
   - ArcFace similarity to the original is below 0.25 (measured: at most 0.05).
 - **Missing models:** if the face models are missing or corrupt, the job fails with `MODELS_MISSING` and writes no output. The engine never falls back to "no blur".
+
+## Speech (E9)
+
+Whisper uses verified local model files and the bundled voice activity detector. Transcripts
+and timing ranges stay in memory. A failed analysis replaces every sample with a tone.
+Uncertain intervals are reported separately from the count of merged beep intervals.
+See [speech limitations](M1.md#limits-and-failure-behaviour).
 
 ## Data at rest
 

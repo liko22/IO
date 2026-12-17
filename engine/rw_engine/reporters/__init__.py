@@ -1,0 +1,1 @@
+"""Local reporter registry."""

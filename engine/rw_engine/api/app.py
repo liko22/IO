@@ -14,7 +14,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.cors import CORSMiddleware
 
 from rw_engine import __version__
-from rw_engine.api import admin_users, auth, events, jobs, media, setup, totp
+from rw_engine.api import admin_users, auth, events, jobs, media, reporters, setup, totp
 from rw_engine.api.middleware import BodySizeLimitMiddleware, TokenAuthMiddleware
 from rw_engine.auth.lockout import LockoutPolicy
 from rw_engine.auth.passwords import PasswordHasher
@@ -29,6 +29,7 @@ from rw_engine.pipeline.events import EventHub
 from rw_engine.pipeline.faces import FaceStage
 from rw_engine.pipeline.runner import JobRunner
 from rw_engine.pipeline.stages import Pipeline
+from rw_engine.reporters.registry import Registry
 from rw_engine.storage import migrate
 from rw_engine.storage.db import open_database
 
@@ -41,6 +42,7 @@ ROUTERS = (
     totp.router,
     admin_users.router,
     media.router,
+    reporters.router,
     jobs.router,
     events.router,
 )
@@ -66,10 +68,12 @@ def create_app(
         db.dispose()
         raise
 
+    cipher = FieldCipher.from_secret(keys.field_key_secret(settings))
+    registry = Registry(db, cipher, settings)
     events_hub = EventHub()
     # The real face stage by default (E7.4); its models load on the first face job.
     pipeline = pipeline or Pipeline(
-        analyze_video=FaceStage.from_settings(settings), analyze_audio=AudioStage(settings)
+        analyze_video=FaceStage.from_settings(settings, registry), analyze_audio=AudioStage(settings)
     )
     runner = JobRunner(db, settings, events_hub, clock=clock, pipeline=pipeline)
 
@@ -94,7 +98,8 @@ def create_app(
     app.state.settings = settings
     app.state.password_hasher = PasswordHasher.from_settings(settings)
     # Field encryption (TOTP secrets, embeddings); key problems are EngineErrors like the DB key's.
-    app.state.field_cipher = FieldCipher.from_secret(keys.field_key_secret(settings))
+    app.state.field_cipher = cipher
+    app.state.registry = registry
     app.state.clock = clock
     app.state.session_policy = SessionPolicy.from_settings(settings)
     app.state.lockout_policy = LockoutPolicy.from_settings(settings)

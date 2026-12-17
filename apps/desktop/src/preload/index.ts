@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 
 import {
   AppInfoSchema,
@@ -7,6 +7,7 @@ import {
   IpcChannel,
   OpenFileRequestSchema,
   OpenFileResultSchema,
+  SaveMediaRequestSchema,
   SaveTextRequestSchema,
   SaveTextResultSchema,
   type EngineStatus,
@@ -36,6 +37,14 @@ const api: RwApi = {
     },
   },
   dialog: {
+    droppedFile(file) {
+      return webUtils.getPathForFile(file);
+    },
+    async saveMedia(request) {
+      return OpenFileResultSchema.parse(
+        await ipcRenderer.invoke(IpcChannel.dialogSaveMedia, SaveMediaRequestSchema.parse(request)),
+      );
+    },
     async openFile(request) {
       const payload = OpenFileRequestSchema.parse(request);
       return OpenFileResultSchema.parse(

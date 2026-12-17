@@ -39,6 +39,8 @@ export function fakeEngine(handlers: Record<string, Handler> = {}) {
   const requests: FakeRequest[] = [];
   const unhandled: string[] = [];
   const all: Record<string, Handler> = {
+    'GET /reporters': () => json([]),
+    'GET /jobs': () => json([]),
     'GET /health': () => json({ status: 'ok', version: '0.1.0' }),
     'GET /setup/status': () => json({ needs_admin: false }),
     'POST /auth/logout': () => new Response(null, { status: 204 }),
@@ -76,7 +78,12 @@ export function fakeEngine(handlers: Record<string, Handler> = {}) {
         onStatus: () => () => undefined,
         retry: vi.fn(),
       },
-      dialog: { openFile: vi.fn(), saveText: bridge.saveText },
+      dialog: {
+        droppedFile: vi.fn(),
+        saveMedia: vi.fn(),
+        openFile: vi.fn(),
+        saveText: bridge.saveText,
+      },
       clipboard: { writeText: bridge.writeText },
     },
   });

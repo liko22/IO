@@ -63,6 +63,10 @@ class Settings(BaseSettings):
     asr_model: Literal["small", "medium"] = "small"
     asr_min_probability: float = Field(default=0.3, ge=0, le=1)
     beep_margin_ms: int = Field(default=100, ge=80, le=120)
+    # E5.5 / E8. Reject soft reference photos and low-quality track samples.
+    reporter_sharpness: float = Field(default=50, gt=0)
+    reporter_quality: float = Field(default=0.25, gt=0, le=1)
+    reporter_threshold: float = Field(default=0.45, ge=0.45, le=1)
     # Face detection (TODO.md E7.1, D9): SCRFD det_10g. 640 is the model's training input size.
     # Frames above 1080p are first downscaled to this longest side (4K tiling is backlog B14).
     face_det_input: int = Field(default=640, ge=160, le=1920, multiple_of=32)

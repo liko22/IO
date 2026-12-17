@@ -6,6 +6,7 @@ Całe przetwarzanie odbywa się lokalnie. Projekt zaliczeniowy (Inżynieria Opro
 
 - Zasady pracy (agenci AI i ludzie): [AGENTS.md](AGENTS.md)
 - Zadania, decyzje i Definition of Done: [TODO.md](TODO.md)
+- Zakres obu tygodni, obsługa aplikacji i testy: [docs/M1.md](docs/M1.md)
 - Licencje zależności i modeli: [docs/LICENSES.md](docs/LICENSES.md)
 - Stan względem planu: [docs/DEVIATIONS.md](docs/DEVIATIONS.md)
 

@@ -243,6 +243,59 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/reporters': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Reporters */
+    get: operations['reporters_reporters_get'];
+    put?: never;
+    /** Create */
+    post: operations['create_reporters_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/reporters/{rid}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete */
+    delete: operations['delete_reporters__rid__delete'];
+    options?: never;
+    head?: never;
+    /** Rename */
+    patch: operations['rename_reporters__rid__patch'];
+    trace?: never;
+  };
+  '/reporters/{rid}/photos': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Photo */
+    post: operations['photo_reporters__rid__photos_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/jobs': {
     parameters: {
       query?: never;
@@ -523,6 +576,11 @@ export interface components {
       video: components['schemas']['VideoOut'] | null;
       audio: components['schemas']['AudioOut'] | null;
     };
+    /** PhotoRequest */
+    PhotoRequest: {
+      /** Path */
+      path: string;
+    };
     /** ProbeRequest */
     ProbeRequest: {
       /** Path */
@@ -533,6 +591,11 @@ export interface components {
       info: components['schemas']['MediaInfoOut'];
       /** Issues */
       issues: components['schemas']['IssueOut'][];
+    };
+    /** ReporterName */
+    ReporterName: {
+      /** Display Name */
+      display_name: string;
     };
     /** ResetUserRequest */
     ResetUserRequest: {
@@ -558,6 +621,15 @@ export interface components {
      * @enum {string}
      */
     Severity: 'error' | 'warning';
+    /** Summary */
+    Summary: {
+      /** Id */
+      id: number;
+      /** Display Name */
+      display_name: string;
+      /** Photo Count */
+      photo_count: number;
+    };
     /** TotpConfirmRequest */
     TotpConfirmRequest: {
       /** Code */
@@ -1134,6 +1206,179 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ProbeResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  reporters_reporters_get: {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-RW-Session'?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Summary'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  create_reporters_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-RW-Session'?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReporterName'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Summary'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  delete_reporters__rid__delete: {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-RW-Session'?: string | null;
+      };
+      path: {
+        rid: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': number;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  rename_reporters__rid__patch: {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-RW-Session'?: string | null;
+      };
+      path: {
+        rid: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReporterName'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Summary'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  photo_reporters__rid__photos_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-RW-Session'?: string | null;
+      };
+      path: {
+        rid: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PhotoRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Summary'];
         };
       };
       /** @description Validation Error */

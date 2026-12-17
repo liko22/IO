@@ -73,6 +73,32 @@ def test_names(name: str) -> None:
     assert ("NAME", 1, 3) in names(words(f"mówi {name.lower()} kowalski teraz"))
 
 
+def test_name_free_sentences() -> None:
+    sentences = [
+        "Pogoda dopisała.",
+        "W sobotę padało.",
+        "Wczoraj było ciepło.",
+        "Dzisiaj jest słonecznie.",
+        "Pociąg już odjechał.",
+        "Spotkanie zaczyna się rano.",
+        "Gdzie jest dworzec?",
+        "Trasa prowadzi przez las.",
+        "Mieszkańcy bawili się do wieczora.",
+        "Na rynku odbył się festyn.",
+        "Chcę kupić bilet.",
+        "Proszę zaczekać.",
+        "Dziękuję za odpowiedź.",
+        "To bardzo ciekawy film.",
+        "Jutro wracamy do domu.",
+        "W szkole trwają zajęcia.",
+        "Przed budynkiem stoją rowery.",
+        "Kiedy odjeżdża autobus?",
+        "The weather was sunny.",
+        "We arrived here yesterday.",
+    ]
+    assert not any(names(words(sentence)) for sentence in sentences)
+
+
 def test_title() -> None:
     assert ("NAME", 1, 2) in names(words("pani Kowalska mówi"))
 

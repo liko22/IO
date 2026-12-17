@@ -32,7 +32,7 @@ h3 {
   margin-block: 0 1rem;
 }
 
-.field input {
+.field input:not([type='checkbox']) {
   font: inherit;
   min-width: 20rem;
   padding: 0.25rem 0.4rem;

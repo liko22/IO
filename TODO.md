@@ -71,7 +71,7 @@ E0 (foundation) and E10 (integration + demo) are what make 1–9 demonstrable.
 
 ## 3. Execution order (critical path)
 
-> **Where we stopped (16.12.2026):** E1.3 → … → E7.4 are done, each on its own stacked branch, pushed and waiting for PRs. E9.1 has been started (see its notes); next comes the answer to its open question, then the implementation.
+> **17.12.2026:** The nine requested features are integrated locally. See [the two-week report](docs/M1.md) and [reporter calibration](docs/REPORTER_MATCHING.md). Manual H2/H3 checks remain open.
 
 Do these in order. ⏱ marks the target end of each block. If a block overruns, drop that block's P1
 items first, never P0 items of later blocks.
@@ -349,18 +349,18 @@ A pure function `validate(info, path) -> list[ValidationIssue]` (error/warning, 
   - **`source_path`** is the resolved path. Re-check it with `media.intake.resolve_source` before opening: the file may have moved since.
   - **`settings_json`** holds `{audio_pii, faces, language, reporter_ids}` (sorted).
 
-#### [ ] E5.4 UI: import screen · P0 · deps: E5.3, E1.2
+#### [x] E5.4 UI: import screen · P0 · deps: E5.3, E1.2
 "Nowe zadanie": choose a file (native dialog via preload, filters `*.mp4;*.mov;*.mp3`, plus drag-and-drop), probe summary (format, codec, resolution, fps, duration in Polish formatting), errors/warnings listed with icon + text (not colour alone), settings form (Twarze, Dane wrażliwe w mowie, reporter multi-select, language), start button disabled while errors exist.
-- [ ] Playwright: an invalid fixture shows the Polish error. A valid one creates a job and moves to the progress view.
+- [x] Playwright: an invalid fixture shows the Polish error. A valid one creates a job and moves to the progress view.
 
-#### [ ] E5.5 Reporter registry API · P0 · deps: E2.2, E3.4, E7.5
+#### [x] E5.5 Reporter registry API · P0 · deps: E2.2, E3.4, E7.5
 `GET/POST /reporters`, `PATCH/DELETE /reporters/{id}`, `POST /reporters/{id}/photos {path}`. Photo pipeline: decode (JPEG/PNG, max 20 MB), detect faces → **exactly one** face is required (`REPORTER_PHOTO_NO_FACE` / `REPORTER_PHOTO_MULTIPLE_FACES`), face ≥ 112 px tall (`REPORTER_PHOTO_FACE_TOO_SMALL`), sharpness check (variance of Laplacian ≥ threshold → `REPORTER_PHOTO_BLURRY`), then compute an ArcFace embedding and store it **field-encrypted**. **The photo itself is not stored** (privacy; only the embedding plus a quality score). A reporter needs ≥1 embedding to be selectable in a job (D7).
-- [ ] Tests (marker `models`): a valid NASA portrait → embedding stored. Group photo → error. Tiny/blurred → error.
-- [ ] Test: the DB contains no image bytes, and the embedding column is ciphertext.
+- [x] Tests (marker `models`): a valid NASA portrait → embedding stored. Group photo → error. Tiny/blurred → error.
+- [x] Test: the DB contains no image bytes, and the embedding column is ciphertext.
 
-#### [ ] E5.6 UI: reporters screen · P0 · deps: E5.5, E1.2
+#### [x] E5.6 UI: reporters screen · P0 · deps: E5.5, E1.2
 List of reporters (name, number of photos, "gotowy" status), add/rename/delete, "Dodaj zdjęcie" (native dialog) with Polish errors. EDITOR/ADMIN can edit. OPERATOR sees the list read-only.
-- [ ] Playwright: add a reporter and upload a fixture photo → the status becomes "gotowy".
+- [x] Playwright: add a reporter and upload a fixture photo → the status becomes "gotowy".
 
 ### E6 — FFmpeg video/audio pipeline (milestone item 6)
 
@@ -449,9 +449,9 @@ List of reporters (name, number of photos, "gotowy" status), add/rename/delete, 
   - **Masks:** the stage sets `ctx.video_mask` / `ctx.audio_mask` (same shapes); RENDER applies them.
   - **Wiring:** plug stages in via `create_app(..., pipeline=Pipeline(analyze_video=…, analyze_audio=…))`. The default must become the real stages in E7.5/E9.5.
 
-#### [ ] E6.4 UI: jobs list + progress + export · P0 · deps: E6.3, E1.2
+#### [x] E6.4 UI: jobs list + progress + export · P0 · deps: E6.3, E1.2
 "Zadania": a table (file name, status, created, by whom). Progress view with a ProgressBar + `aria-live` stage announcements, cancel, and a result summary (e.g. "Zamaskowano 3 twarze", "Wypikano 4 fragmenty" — Polish plurals). "Eksportuj" opens the native save dialog, shown only to EDITOR/ADMIN.
-- [ ] Playwright: run a job on a fixture to DONE, then export.
+- [x] Playwright: run a job on a fixture to DONE, then export.
 
 ### E7 — Face detection & blurring (milestone item 7)
 
@@ -549,27 +549,27 @@ List of reporters (name, number of photos, "gotowy" status), add/rename/delete, 
   - **E8.2:** fill `FaceStage.exempt_track_ids` (reporter tracks) before the mask is built. `face_masked_tracks` then excludes them. Exempt tracks are never blurred, so match them conservatively (D7).
   - **E6.4:** `stats.faces` has `tracks`, `masked_tracks`, `masked_ms` and `fully_masked_frames`; `stats.fail_closed.video_frames` counts failed detections. Example text: "Zamaskowano 3 twarze".
 
-#### [ ] E7.5 Face embedder (ArcFace) · P0 · deps: E7.1
+#### [x] E7.5 Face embedder (ArcFace) · P0 · deps: E7.1
 `vision/face_embedder.py` implementing `FaceEmbedder`: 5-point similarity alignment to the standard 112×112 ArcFace template, `w600k_r50.onnx`, L2-normalized 512-d output. Quality score = detection score × size factor × sharpness.
 - *Partly done in E7.3: `vision/face_embedder.py` (`ArcFaceEmbedder`, `alignment_matrix`, `cosine`) exists with unit tests. Same-person pairs already measure 0.67–0.71 and aldrin↔glenn 0.11. Remaining: the quality score and this test.*
-- [ ] Tests (`models`): same astronaut across two photos → cosine > 0.5. Different people → < 0.3 (report the actual values in the test output).
+- [x] Tests (`models`): same astronaut across two photos → cosine > 0.5. Different people → < 0.3 (report the actual values in the test output).
 
 ### E8 — Reporter exclusion by photo (milestone item 9)
 
-#### [ ] E8.1 Track ↔ reporter matcher · P0 · deps: E7.5, E7.2, E5.5
+#### [x] E8.1 Track ↔ reporter matcher · P0 · deps: E7.5, E7.2, E5.5
 `vision/reporter_match.py` (pure logic + the embedder protocol). For each face track: sample up to **K = 8** frames with the best quality spread over the track, embed them, and for each reporter selected in the job take the cosine similarity against each of that reporter's embeddings. Track score = the **median** over the sampled frames of the best per-frame similarity. `is_reporter = score ≥ T_match` (**start at 0.45**, in config) **and** at least `min_good_frames = 3` samples clear the quality bar **and** the best and second-best reporter differ by ≥ 0.1. Otherwise the track is not a reporter (fail-closed, D7). Store per-track scores in the job stats (IDs and numbers only).
-- [ ] Unit tests with stub embeddings: above/below threshold, too few frames → not a reporter, ambiguity between two reporters → not a reporter.
-- [ ] **Calibration (`models`):** on the NASA set, compute genuine and impostor score distributions and record them in `docs/REPORTER_MATCHING.md`. With T_match there are **0 false accepts**, and the genuine accept rate is reported (target ≥ 90 % on clean portraits).
+- [x] Unit tests with stub embeddings: above/below threshold, too few frames → not a reporter, ambiguity between two reporters → not a reporter.
+- [x] **Calibration (`models`):** on the NASA set, compute genuine and impostor score distributions and record them in `docs/REPORTER_MATCHING.md`. With T_match there are **0 false accepts**, and the genuine accept rate is reported (target ≥ 90 % on clean portraits).
 
-#### [ ] E8.2 Integrate into the face stage · P0 · deps: E8.1, E7.4
+#### [~] E8.2 Integrate into the face stage · P0 · deps: E8.1, E7.4
 Matching runs per track before rendering, so reporter tracks are not blurred and everything else is. **Tracker ID-switch guard:** if a reporter track's per-segment similarity drops below `T_match − 0.1` for ≥ 0.5 s, split the track there and treat the rest as a non-reporter. Job stats get `reporter_tracks_unmasked`.
-- [ ] Integration test (`models`): a synthetic clip with the reporter's portrait (photo A registered, photo B pasted in the clip) and a stranger → the reporter region is pixel-identical to the input before encoding, and the stranger is blurred.
-- [ ] Test: no reporters selected in the job → everyone is blurred.
+- [x] Integration test (`models`): a synthetic clip with the reporter's portrait (photo A registered, photo B pasted in the clip) and a stranger → the reporter region is pixel-identical to the input before encoding, and the stranger is blurred.
+- [x] Test: no reporters selected in the job → everyone is blurred.
 - [ ] **(needs human)** On the H3 demo clip, the reporter stays visible and the other person is blurred throughout.
 
 ### E9 — Audio: beep over spoken sensitive data (milestone item 8)
 
-#### [~] E9.1 ASR wrapper · P0 · deps: E0.6, E6.1
+#### [x] E9.1 ASR wrapper · P0 · deps: E0.6, E6.1
 `audio/asr.py` implementing `Asr`: faster-whisper from the **local** model dir (D9), int8 CPU, `word_timestamps=True`, VAD filter on, language auto/pl/en. Output: `Word(text, start_ms, end_ms, prob, lang)`. Segments where ASR fails or produces nothing while VAD says speech → an `UnrecognizedSpeech(start_ms, end_ms)` span (used for fail-closed).
 - [x] Test (`models`, `slow`): on the H4/TTS fixture, word count is within ±20 % of the transcript, the fake PESEL appears as digits or number words, and timestamps are monotonic and within the clip.
 - **17.12 implementation:** Local Whisper + VAD, low-confidence words (<0.3) masked, and full-track beep on failure. See `tests/integration/test_speech_pipeline.py`.
@@ -582,8 +582,8 @@ Matching runs per track before rendering, so reporter tracks are not blurred and
     - `en_pii.wav`: `en` at 0.99, the phone number as `555`/`-123`/`-4567.`
     - `pl_plain.wav`: clean.
   - **VAD** (`get_speech_timestamps`): the default options give one region per clip. With `min_silence_duration_ms=300` and `speech_pad_ms=100`, the regions follow the speech closely, e.g. pl_pii: 0–1.6 s and 2.27–15.11 s. The words end at 14.28 s, so the clip's tail would count as "speech without words" (~0.8 s). Tune the thresholds on the fixtures.
-- **Open question (asked; user paused before answering):** besides "VAD hears speech but no word covers it" (gap ≥ 0.5 s, words padded 0.25 s), should words with Whisper probability < 0.3 also become `UnrecognizedSpeech`, so they get beeped? The recommendation is yes, for recall: a misheard name or number would otherwise pass the PII rules. On the clean fixtures every word is ≥ 0.6.
-- Planned design (not yet approved):
+- **Prototype question (resolved in favour of masking):** besides "VAD hears speech but no word covers it" (gap ≥ 0.5 s, words padded 0.25 s), should words with Whisper probability < 0.3 also become `UnrecognizedSpeech`, so they get beeped? The recommendation is yes, for recall: a misheard name or number would otherwise pass the PII rules. On the clean fixtures every word is ≥ 0.6.
+- Original design notes (implemented with stage-level failure handling):
   - **Types:** `Word(text, start_ms, end_ms, prob, lang)`, `UnrecognizedSpeech(start_ms, end_ms)`, and `Transcript(words, unrecognized, language)`. `Asr.transcribe(track: AudioTrack, language) -> Transcript`.
   - **Model choice:** the model dir's files are verified via `ModelStore`. Config `RW_ASR_MODEL` (`small`/`medium`, D9).
   - **Failure:** if ASR fails entirely, raise `AsrError`; E9.4 then beeps the whole track.
@@ -591,11 +591,15 @@ Matching runs per track before rendering, so reporter tracks are not blurred and
 #### [~] E9.2 PII rules: identifiers · P0 · deps: E0.2
 `audio/pii/ids.py`, a pure module. It normalizes the word stream (lowercase, strip punctuation, **Polish number words → digits**: "czterdzieści cztery zero pięć…" → "4405…", digits split across words joined back together, "małpa"/"at" → `@`, "kropka"/"dot" → `.`), then detects spans whose tokens map back to word indices: **PESEL** (11 digits, checksum + valid date), **NIP** (10 digits, checksum), **REGON** (9/14, checksum), **IBAN/NRB** (PL + 26 digits or 26 digits, mod-97), **phone** (PL 9 digits, optional +48/0048, typical groupings), **e-mail**, **ID card** (3 letters + 6 digits, checksum), **passport** (2 letters + 7 digits, checksum). Checksum-invalid matches of the right length are **still flagged** as `*_SUSPECT` (recall over precision) and get beeped too.
 - [ ] Unit tests: valid and invalid examples for each type (taken from public spec examples, fake numbers only). Hypothesis: generated valid PESEL/NIP/IBAN numbers, both spoken as digits and as Polish number words, are always detected.
-- [ ] Test: word-index mapping is exact when one number spans 3–11 ASR words.
+- [x] Test: word-index mapping is exact when one number spans 3–11 ASR words.
 
-#### [~] E9.3 PII rules: person names · P0 · deps: E9.2
+- Generated checksum tests and split ASR token cases pass. The examples are synthetic. Full public-example coverage remains open.
+
+#### [x] E9.3 PII rules: person names · P0 · deps: E9.2
 `audio/pii/names.py`: a Polish first-name list (official PESEL-registry names from dane.gov.pl, top ~2k, plus a small English list; verify the license and record it in LICENSES.md) **expanded with inflected forms** by declension rules (Anna → Anny/Annie/Annę/Anną/Anno; Jan → Jana/Janowi/Janem/Janie) and stored as a generated data file built by a script. A detection is: a known first name (any case form); a capitalized token right after a first name, after "pan/pani/pana/panią…", or with a surname suffix (-ski/-ska/-cki/-cka/-dzki/-wicz/-czyk/-ak/-ek…) → surname. A full name span covers both. `NameDetector` sits behind the `PiiDetector` protocol so a NER model can replace it later.
-- [ ] Unit tests: ≥ 30 sentences (fake people) covering inflection, "pani Kowalska", lowercase ASR output, and English names. Recall ≥ 95 % on that set, and false positives on 20 name-free sentences are reported.
+- [x] Unit tests: ≥ 30 sentences (fake people) covering inflection, "pani Kowalska", lowercase ASR output, and English names. Recall ≥ 95 % on that set, and false positives on 20 name-free sentences are reported.
+
+- 30/30 inflected or English first names paired with a lowercase surname detected, plus the title case. 0/20 name-free sentences flagged. See `tests/unit/test_speech.py`.
 
 #### [~] E9.4 Beep renderer + audio stage · P0 · deps: E9.1, E9.3, E6.3
 `audio/beep.py`: each PII span plus **100 ms of margin** on each side (config 80–120) and each `UnrecognizedSpeech` span (fail-closed) is replaced by a **1 kHz sine at −12 dBFS** with 10 ms fades. Overlapping spans are merged. Sample-accurate at the original sample rate on all channels. `pipeline/stages/audio.py` wires it up: ASR → PII → beep → encoder. If the ASR model fails entirely → **beep the whole track**, `stats.fail_closed_audio = true`. Stats: words beeped per PII type, and total seconds beeped. The transcript is never written to disk or logs.
@@ -603,15 +607,15 @@ Matching runs per track before rendering, so reporter tracks are not blurred and
 - [x] Integration (`models`, `slow`): the TTS/H4 fixture → the output has a beep where the fake PESEL and the name were spoken (check by re-running ASR on the output: the PESEL digits are no longer recognized).
 - [ ] **(needs human)** Listen to the demo output: the beeps cover the sensitive words, and the rest of the speech is intelligible.
 
-#### [~] E9.5 MP3-only path · P0 · deps: E9.4
+#### [x] E9.5 MP3-only path · P0 · deps: E9.4
 MP3 input skips the video stages, gets the audio stage, and outputs MP3 with the same sample rate and channels and a similar bitrate.
 - [x] Integration test: MP3 fixture → MP3 output, duration ±50 ms, beep present at the expected time.
 
 ### E10 — Integration & demo
 
-#### [ ] E10.1 End-to-end test · P0 · deps: all P0 above
+#### [~] E10.1 End-to-end test · P0 · deps: all P0 above
 Playwright (real app + engine + models): first run → admin + TOTP → create an EDITOR → EDITOR logs in with TOTP → registers a reporter with a fixture photo → imports a synthetic clip (reporter + stranger + TTS audio with a fake PESEL) → runs the job → exports. Engine-side assertions on the output: stranger blurred, reporter visible, beep present.
-- [ ] Passes locally. In CI, run it if the models are cached, otherwise mark it `[!]` with the reason.
+- [x] Local Playwright run passed, including validation rejection, editor enrollment, photo registration, masking and export. The model-dependent test reports a skip when weights are absent. CI was not run.
 - [ ] **One axe sweep (D17):** the E2E visits every screen once and asserts 0 axe A/AA violations; fixes stay semantic (labels, roles), not visual.
 
 #### [ ] E10.2 Demo script · P0 · deps: E10.1

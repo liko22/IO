@@ -17,6 +17,7 @@ import {
   ClipboardWriteSchema,
   IpcChannel,
   OpenFileRequestSchema,
+  SaveMediaRequestSchema,
   SaveTextRequestSchema,
   type AppInfo,
   type EngineStatus,
@@ -77,6 +78,21 @@ function registerIpc(): void {
         : await dialog.showOpenDialog(options);
       const [path] = result.filePaths;
       return result.canceled || path === undefined ? null : { path };
+    },
+  );
+  ipcMain.handle(
+    IpcChannel.dialogSaveMedia,
+    async (event, payload: unknown): Promise<OpenFileResult> => {
+      assertTrustedSender(event);
+      const { title, extension } = SaveMediaRequestSchema.parse(payload);
+      const win = BrowserWindow.fromWebContents(event.sender);
+      if (!win) return null;
+      const result = await dialog.showSaveDialog(win, {
+        title,
+        properties: ['dontAddToRecent', 'showOverwriteConfirmation'],
+        filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
+      });
+      return result.canceled || !result.filePath ? null : { path: result.filePath };
     },
   );
   ipcMain.handle(

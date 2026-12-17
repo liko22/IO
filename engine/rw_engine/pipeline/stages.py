@@ -53,6 +53,7 @@ class StageContext:
     plan: OutputPlan
     report: Callable[[float], None]
     stats: Counter[str] = field(default_factory=Counter)
+    reporter_scores: dict[int, dict[int, float]] = field(default_factory=dict)
     warnings: list[ValidationIssue] = field(default_factory=list)
     video_mask: Callable[[VideoFrame], VideoFrame] = _same_frame
     audio_mask: Callable[[AudioChunk], AudioChunk] = _same_chunk

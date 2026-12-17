@@ -3,8 +3,10 @@
  * enrollment with codes computed from the manual key, recovery codes saved through the native
  * dialog, nav by keyboard, creating an OPERATOR, the OPERATOR's first login, and a TOTP login.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { existsSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 import * as OTPAuth from 'otpauth';
@@ -71,6 +73,16 @@ async function login(page: Page, user: string, password: string): Promise<void> 
   await page.getByRole('button', { name: 'Zaloguj się' }).click();
 }
 
+async function setupAdmin(page: Page): Promise<string> {
+  await heading(page, 'Utwórz konto administratora');
+  await page.getByLabel('Login').fill(ADMIN.login);
+  await page.getByLabel('Imię i nazwisko').fill(ADMIN.name);
+  await page.getByLabel('Hasło', { exact: true }).fill(ADMIN.password);
+  await page.getByLabel('Powtórz hasło').fill(ADMIN.password);
+  await page.getByRole('button', { name: 'Utwórz konto' }).click();
+  return enrollTotp(page);
+}
+
 test('first run → admin with TOTP → creates an OPERATOR → OPERATOR first login → admin TOTP login', async () => {
   test.setTimeout(180_000);
   const { app, cleanup } = await launchApp();
@@ -82,13 +94,7 @@ test('first run → admin with TOTP → creates an OPERATOR → OPERATOR first l
     );
 
     // 1. First run: create the admin, then enroll TOTP.
-    await heading(page, 'Utwórz konto administratora');
-    await page.getByLabel('Login').fill(ADMIN.login);
-    await page.getByLabel('Imię i nazwisko').fill(ADMIN.name);
-    await page.getByLabel('Hasło', { exact: true }).fill(ADMIN.password);
-    await page.getByLabel('Powtórz hasło').fill(ADMIN.password);
-    await page.getByRole('button', { name: 'Utwórz konto' }).click();
-    const adminKey = await enrollTotp(page);
+    const adminKey = await setupAdmin(page);
 
     // Recovery codes: 10 of them, saved through the native dialog (stubbed in main) and copied.
     const codes = await page
@@ -175,5 +181,87 @@ test('first run → admin with TOTP → creates an OPERATOR → OPERATOR first l
   } finally {
     await app.close();
     cleanup();
+  }
+});
+
+test('editor registers a reporter, validates media, masks an interview and exports it', async () => {
+  test.setTimeout(600000);
+  const engine = resolve('../../engine');
+  const photo = join(engine, 'tests/fixtures/faces/ride_1.jpg');
+  const models = resolve('../../models/files');
+  test.skip(
+    !existsSync(join(models, 'buffalo_l/w600k_r50.onnx')) ||
+      !existsSync(join(models, 'whisper-small/model.bin')),
+    'Requires local E8 and E9 models',
+  );
+  const { app, cleanup } = await launchApp();
+  const dir = mkdtempSync(join(tmpdir(), 'rw-media-'));
+  const clip = join(dir, 'wywiad ąę.mp4');
+  const output = join(dir, 'wynik.mp4');
+  function interview(mode: string, path: string) {
+    execFileSync('uv', ['run', 'python', '-m', 'tests.interview', mode, path], {
+      cwd: engine,
+      windowsHide: true,
+    });
+  }
+  async function pick(file: string) {
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+    }, file);
+  }
+  try {
+    interview('make', clip);
+    const page = await app.firstWindow();
+    await setupAdmin(page);
+    await finishRecovery(page);
+    await page.getByRole('link', { name: 'Użytkownicy' }).click();
+    await page.getByRole('button', { name: 'Dodaj użytkownika' }).click();
+    const form = page.getByRole('dialog', { name: 'Nowy użytkownik' });
+    await form.getByLabel('Login').fill('redakcja');
+    await form.getByLabel('Imię i nazwisko').fill('Test Redaktor');
+    await form.getByRole('radio', { name: 'Redaktor' }).check();
+    await form.getByLabel('Hasło tymczasowe').fill(OPERATOR.temp);
+    await form.getByRole('button', { name: 'Utwórz konto' }).click();
+    await expect(page.getByRole('row', { name: /redakcja/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Wyloguj' }).click();
+    await login(page, 'redakcja', OPERATOR.temp);
+    await heading(page, 'Zmień hasło tymczasowe');
+    await page.getByLabel('Hasło tymczasowe').fill(OPERATOR.temp);
+    await page.getByLabel('Nowe hasło', { exact: true }).fill(OPERATOR.password);
+    await page.getByLabel('Powtórz nowe hasło').fill(OPERATOR.password);
+    await page.getByRole('button', { name: 'Zmień hasło' }).click();
+    await enrollTotp(page);
+    await finishRecovery(page);
+    await page.getByRole('link', { name: 'Reporterzy' }).click();
+    await page.getByLabel('Imię i nazwisko reportera').fill('Test Reporter');
+    await page.getByRole('button', { name: 'Dodaj reportera' }).click();
+    await pick(photo);
+    await page.getByRole('button', { name: 'Dodaj zdjęcie' }).click();
+    await expect(page.getByText('Gotowy', { exact: true })).toBeVisible({ timeout: 60000 });
+    await page.getByRole('link', { name: 'Import / Zadania' }).click();
+    const choose = page.getByRole('button', { name: 'Wybierz plik…' });
+    const start = page.getByRole('button', { name: 'Rozpocznij przetwarzanie' });
+    await pick(join(engine, 'tests/fixtures/audio/pl_pii.wav'));
+    await choose.click();
+    await expect(page.getByRole('alert')).toContainText('Nieobsługiwany format pliku');
+    await expect(start).toBeDisabled();
+    await pick(clip);
+    await choose.click();
+    await page.getByRole('checkbox', { name: 'Test Reporter' }).check();
+    await page.getByLabel('Język nagrania').selectOption('pl');
+    await start.click();
+    await expect(page.getByRole('progressbar')).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText('Zakończono', { exact: true })).toBeVisible({ timeout: 420000 });
+    await expect(page.getByText('Rozmyto 1 twarz.')).toBeVisible();
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath });
+    }, output);
+    await page.getByRole('button', { name: 'Eksportuj' }).click();
+    await expect(page.getByText('Wyeksportowano plik.')).toBeVisible();
+    interview('verify', output);
+  } finally {
+    await app.close();
+    cleanup();
+    rmSync(dir, { recursive: true, force: true });
   }
 });

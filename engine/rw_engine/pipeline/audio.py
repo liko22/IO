@@ -3,18 +3,13 @@
 from functools import partial
 
 from rw_engine.audio.asr import Asr, Span, Whisper
-from rw_engine.audio.beep import mask_chunk, merge
+from rw_engine.audio.beep import mask_all, mask_chunk, merge
 from rw_engine.audio.pii.ids import identifiers
 from rw_engine.audio.pii.names import names
 from rw_engine.config import Settings
 from rw_engine.errors import JobCancelled
-from rw_engine.media.decode import AudioChunk, decode_audio_for_asr
+from rw_engine.media.decode import decode_audio_for_asr
 from rw_engine.pipeline.stages import FAIL_CLOSED_AUDIO_SEGMENTS, StageContext
-
-
-def mask_all(chunk: AudioChunk) -> AudioChunk:
-    # Cover every decoded sample even for a missing or inaccurate track duration.
-    return mask_chunk(chunk, [(-86400000, 86400000)], 0)
 
 
 class AudioStage:

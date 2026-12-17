@@ -14,7 +14,7 @@ next to it instead.
 - the faces of non-exempt tracks are blurred (E7.3);
 - frames marked above are blurred whole.
 
-Exempt tracks (reporters) are E8.2's hook: `exempt_track_ids`, empty until then.
+Only confirmed intervals of selected reporter tracks are exempt (E8.2).
 
 The detector is created on first use (the models are big, and the engine must start without
 them). Missing or corrupt weights fail the job with `MODELS_MISSING`, and no output is written.
@@ -36,7 +36,9 @@ from rw_engine.errors import EngineError, ErrorCode
 from rw_engine.media.decode import VideoFrame, iter_video_frames
 from rw_engine.models.manifest import ModelIntegrityError
 from rw_engine.pipeline.stages import FAIL_CLOSED_VIDEO_FRAMES, StageContext
+from rw_engine.reporters.registry import Registry
 from rw_engine.vision.blur import BlurSettings, blur_faces, blur_whole_frame
+from rw_engine.vision.reporter_match import Sample, decide, medians, sample, select_samples, visible_ranges
 from rw_engine.vision.tracker import FaceTracker, MaskTimeline, TrackBox, TrackerSettings
 from rw_engine.vision.types import FaceDetection, FaceDetector
 
@@ -104,6 +106,7 @@ class FaceStage:
         every_n: int = 2,
         tracker: TrackerSettings | None = None,
         blur: BlurSettings | None = None,
+        registry: Registry | None = None,
     ) -> None:
         if every_n < 1:
             raise ValueError("every_n must be at least 1")
@@ -112,10 +115,10 @@ class FaceStage:
         self.every_n = every_n
         self.tracker_settings = tracker or TrackerSettings()
         self.blur_settings = blur or BlurSettings()
-        self.exempt_track_ids: set[int] = set()  # E8.2: reporter tracks, not blurred
+        self.registry = registry
 
     @classmethod
-    def from_settings(cls, settings: Settings) -> FaceStage:
+    def from_settings(cls, settings: Settings, registry: Registry | None = None) -> FaceStage:
         def make() -> FaceDetector:
             from rw_engine.vision.face_detector import ScrfdDetector  # loads onnxruntime
 
@@ -123,6 +126,7 @@ class FaceStage:
 
         return cls(
             make,
+            registry=registry,
             every_n=settings.face_detect_every_n,
             tracker=TrackerSettings.from_settings(settings),
             blur=BlurSettings.from_settings(settings),
@@ -143,11 +147,16 @@ class FaceStage:
         total = (ctx.info.video.frame_count if ctx.info.video else None) or 0
         failed: list[int] = []
         pts: list[int] = []
+        registry = self.registry
+        ids = ctx.settings.reporter_ids
+        references = registry.references(ids) if registry and ids else {}
+        samples: dict[int, list[Sample]] = {}
         width = height = 0
         for frame in iter_video_frames(ctx.source):
             pts.append(frame.pts_ms)
             height, width = frame.image.shape[:2]
-            if frame.index % self.every_n == 0:
+            # Confirm the last frame too when it falls between regular detection steps.
+            if frame.index % self.every_n == 0 or (references and frame.index == total - 1):
                 try:
                     found = validate_detections(detector.detect(frame.image), width, height)
                 except Exception as exc:  # fail closed: whatever went wrong, this frame isn't analysed
@@ -158,7 +167,18 @@ class FaceStage:
                         extra={"frame_index": frame.index, "error_type": type(exc).__name__},
                     )
                 else:
-                    tracker.update(frame.index, frame.pts_ms, found)
+                    assigned = tracker.update(frame.index, frame.pts_ms, found)
+                    if registry and references:
+                        for tid, face in zip(assigned, found, strict=True):
+                            observation = sample(
+                                frame.image,
+                                frame.pts_ms,
+                                face,
+                                registry.embedder,
+                                references,
+                                registry.settings.reporter_quality,
+                            )
+                            samples.setdefault(tid, []).append(observation)
             if total:
                 ctx.report(min(1.0, (frame.index + 1) / total))
 
@@ -166,10 +186,25 @@ class FaceStage:
         full = fully_masked_frames(failed, self.every_n, frame_count)
         tracks = tracker.tracks()
         timeline = MaskTimeline(tracks, width, height, self.tracker_settings)
-        exempt = set(self.exempt_track_ids)
+        exempt: dict[int, list[tuple[int, int]]] = {}
+        if registry:
+            threshold = registry.settings.reporter_threshold
+            for tid, observations in samples.items():
+                best = select_samples(observations)
+                ctx.reporter_scores[tid] = medians(best)
+                rid = decide(best, threshold)
+                if rid is not None:
+                    ranges = visible_ranges(observations, rid, threshold)
+                    if ranges:
+                        exempt[tid] = ranges
+        ctx.stats["reporter_tracks_unmasked"] = len(exempt)
 
         def boxes(pts_ms: int) -> list[TrackBox]:
-            return [b for b in timeline.boxes_at(pts_ms) if b.track_id not in exempt]
+            return [
+                b
+                for b in timeline.boxes_at(pts_ms)
+                if not any(a <= pts_ms <= end for a, end in exempt.get(b.track_id, []))
+            ]
 
         masked_ms = sum(
             duration

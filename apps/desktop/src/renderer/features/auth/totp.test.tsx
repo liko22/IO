@@ -137,7 +137,14 @@ it('verify: a code logs in; the recovery toggle swaps the field and sends recove
   await userEvent.click(screen.getByRole('button', { name: 'Zaloguj się' }));
   expect(await screen.findByRole('heading', { name: 'Import / Zadania' })).toBeVisible();
   expect(router.state.location.pathname).toBe('/jobs');
-  expect(engine.requests.at(-1)?.body).toEqual({ code: '654321' });
+  // The jobs screen now loads its own data immediately after successful verification.
+  const attempts = engine.requests.filter(
+    (request) => request.method === 'POST' && request.path === '/auth/totp/verify',
+  );
+  expect(attempts.map((request) => request.body)).toEqual([
+    { recovery_code: 'abcd-efgh-jk00' },
+    { code: '654321' },
+  ]);
 });
 
 it('verify: few recovery codes left → a warning first, in correct Polish', async () => {

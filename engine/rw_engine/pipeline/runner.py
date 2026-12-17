@@ -78,6 +78,8 @@ def _stats_json(ctx: StageContext) -> str:
             },
             "faces": {
                 "tracks": ctx.stats[FACE_TRACKS],
+                "reporter_tracks_unmasked": ctx.stats["reporter_tracks_unmasked"],
+                "reporter_scores": ctx.reporter_scores,
                 "masked_tracks": ctx.stats[MASKED_TRACKS],
                 "masked_ms": ctx.stats[FACE_MASKED_MS],
                 "fully_masked_frames": ctx.stats[FULLY_MASKED_FRAMES],

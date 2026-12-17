@@ -20,6 +20,13 @@ def merge(spans: list[Span]) -> list[Span]:
     return result
 
 
+def mask_all(chunk: AudioChunk) -> AudioChunk:
+    """Replace even chunks with unusual PTS, independent of container duration."""
+    positions = chunk.pts + np.arange(chunk.samples.shape[1])
+    tone = 10 ** (-12 / 20) * np.sin(2 * np.pi * 1000 * positions / chunk.sample_rate)
+    return replace(chunk, samples=np.tile(tone.astype(np.float32), (chunk.samples.shape[0], 1)))
+
+
 def mask_chunk(chunk: AudioChunk, spans: list[Span], offset_ms: int) -> AudioChunk:
     rate = chunk.sample_rate
     first = chunk.pts
