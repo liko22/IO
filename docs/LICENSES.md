@@ -3,6 +3,14 @@
 Every dependency, model and committed media file goes here (AGENTS.md §7 "Dependencies & licenses").
 Rows marked **NON-COMMERCIAL** must be replaced before any commercial use (TODO.md D2, backlog B17).
 
+## Local speech dictionary (E9.3)
+
+The [PESEL register](https://dane.gov.pl/pl/dataset/1501) first-name tables dated 20 January 2026
+(resources 1159637 and 1159639, Ministry of Digital Affairs, CC0 1.0) supply the first 1,000 entries
+of each frequency-ordered sheet. Run `python scripts/build_names.py 1159637.xlsx 1159639.xlsx`
+from engine with the original datasets to regenerate the list including heuristic inflections
+and additional English names. The generator verifies both source hashes. No runtime download.
+
 ## Models
 
 | Name | Version / file | Code license | Weights license | Source | Notes |

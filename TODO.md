@@ -571,8 +571,9 @@ Matching runs per track before rendering, so reporter tracks are not blurred and
 
 #### [~] E9.1 ASR wrapper · P0 · deps: E0.6, E6.1
 `audio/asr.py` implementing `Asr`: faster-whisper from the **local** model dir (D9), int8 CPU, `word_timestamps=True`, VAD filter on, language auto/pl/en. Output: `Word(text, start_ms, end_ms, prob, lang)`. Segments where ASR fails or produces nothing while VAD says speech → an `UnrecognizedSpeech(start_ms, end_ms)` span (used for fail-closed).
-- [ ] Test (`models`, `slow`): on the H4/TTS fixture, word count is within ±20 % of the transcript, the fake PESEL appears as digits or number words, and timestamps are monotonic and within the clip.
-- **Status (16.12, end of day): started, paused.** Branch `t/E9.1-asr` (stacked on E7.4). It contains only the new dependency `faster-whisper` 1.2.1 (+ ctranslate2 4.9.3, tokenizers, huggingface-hub…; rows in LICENSES.md). `audio/asr.py` is not written yet.
+- [x] Test (`models`, `slow`): on the H4/TTS fixture, word count is within ±20 % of the transcript, the fake PESEL appears as digits or number words, and timestamps are monotonic and within the clip.
+- **17.12 implementation:** Local Whisper + VAD, low-confidence words (<0.3) masked, and full-track beep on failure. See `tests/integration/test_speech_pipeline.py`.
+- **Historical prototype (16.12):** Branch `t/E9.1-asr` (stacked on E7.4). It contains only the new dependency `faster-whisper` 1.2.1 (+ ctranslate2 4.9.3, tokenizers, huggingface-hub…; rows in LICENSES.md). `audio/asr.py` is not written yet.
 - Findings from the prototype (whisper-small, int8, CPU):
   - **Don't let faster-whisper decode files:** its `decode_audio` calls `av.open(..., metadata_errors=…)`, which PyAV 19 rejects. Pass the samples from E6.1's `decode_audio_for_asr` (16 kHz mono float32) instead; this works.
   - **Offline:** load with `WhisperModel(<local dir>, device="cpu", compute_type="int8", local_files_only=True)`, and set `HF_HUB_OFFLINE=1`. The Silero VAD v6 model ships inside the package (`faster_whisper/assets/silero_vad_v6.onnx`), so nothing is downloaded. Plan: a test that blocks sockets during transcription.
@@ -587,24 +588,24 @@ Matching runs per track before rendering, so reporter tracks are not blurred and
   - **Model choice:** the model dir's files are verified via `ModelStore`. Config `RW_ASR_MODEL` (`small`/`medium`, D9).
   - **Failure:** if ASR fails entirely, raise `AsrError`; E9.4 then beeps the whole track.
 
-#### [ ] E9.2 PII rules: identifiers · P0 · deps: E0.2
+#### [~] E9.2 PII rules: identifiers · P0 · deps: E0.2
 `audio/pii/ids.py`, a pure module. It normalizes the word stream (lowercase, strip punctuation, **Polish number words → digits**: "czterdzieści cztery zero pięć…" → "4405…", digits split across words joined back together, "małpa"/"at" → `@`, "kropka"/"dot" → `.`), then detects spans whose tokens map back to word indices: **PESEL** (11 digits, checksum + valid date), **NIP** (10 digits, checksum), **REGON** (9/14, checksum), **IBAN/NRB** (PL + 26 digits or 26 digits, mod-97), **phone** (PL 9 digits, optional +48/0048, typical groupings), **e-mail**, **ID card** (3 letters + 6 digits, checksum), **passport** (2 letters + 7 digits, checksum). Checksum-invalid matches of the right length are **still flagged** as `*_SUSPECT` (recall over precision) and get beeped too.
 - [ ] Unit tests: valid and invalid examples for each type (taken from public spec examples, fake numbers only). Hypothesis: generated valid PESEL/NIP/IBAN numbers, both spoken as digits and as Polish number words, are always detected.
 - [ ] Test: word-index mapping is exact when one number spans 3–11 ASR words.
 
-#### [ ] E9.3 PII rules: person names · P0 · deps: E9.2
+#### [~] E9.3 PII rules: person names · P0 · deps: E9.2
 `audio/pii/names.py`: a Polish first-name list (official PESEL-registry names from dane.gov.pl, top ~2k, plus a small English list; verify the license and record it in LICENSES.md) **expanded with inflected forms** by declension rules (Anna → Anny/Annie/Annę/Anną/Anno; Jan → Jana/Janowi/Janem/Janie) and stored as a generated data file built by a script. A detection is: a known first name (any case form); a capitalized token right after a first name, after "pan/pani/pana/panią…", or with a surname suffix (-ski/-ska/-cki/-cka/-dzki/-wicz/-czyk/-ak/-ek…) → surname. A full name span covers both. `NameDetector` sits behind the `PiiDetector` protocol so a NER model can replace it later.
 - [ ] Unit tests: ≥ 30 sentences (fake people) covering inflection, "pani Kowalska", lowercase ASR output, and English names. Recall ≥ 95 % on that set, and false positives on 20 name-free sentences are reported.
 
-#### [ ] E9.4 Beep renderer + audio stage · P0 · deps: E9.1, E9.3, E6.3
+#### [~] E9.4 Beep renderer + audio stage · P0 · deps: E9.1, E9.3, E6.3
 `audio/beep.py`: each PII span plus **100 ms of margin** on each side (config 80–120) and each `UnrecognizedSpeech` span (fail-closed) is replaced by a **1 kHz sine at −12 dBFS** with 10 ms fades. Overlapping spans are merged. Sample-accurate at the original sample rate on all channels. `pipeline/stages/audio.py` wires it up: ASR → PII → beep → encoder. If the ASR model fails entirely → **beep the whole track**, `stats.fail_closed_audio = true`. Stats: words beeped per PII type, and total seconds beeped. The transcript is never written to disk or logs.
-- [ ] Unit tests: energy at 1 kHz dominates inside the spans, samples outside the spans are **bit-identical** to the input (before encoding), margins and merging are correct.
-- [ ] Integration (`models`, `slow`): the TTS/H4 fixture → the output has a beep where the fake PESEL and the name were spoken (check by re-running ASR on the output: the PESEL digits are no longer recognized).
+- [x] Unit tests: energy at 1 kHz dominates inside the spans, samples outside the spans are **bit-identical** to the input (before encoding), margins and merging are correct.
+- [x] Integration (`models`, `slow`): the TTS/H4 fixture → the output has a beep where the fake PESEL and the name were spoken (check by re-running ASR on the output: the PESEL digits are no longer recognized).
 - [ ] **(needs human)** Listen to the demo output: the beeps cover the sensitive words, and the rest of the speech is intelligible.
 
-#### [ ] E9.5 MP3-only path · P0 · deps: E9.4
+#### [~] E9.5 MP3-only path · P0 · deps: E9.4
 MP3 input skips the video stages, gets the audio stage, and outputs MP3 with the same sample rate and channels and a similar bitrate.
-- [ ] Integration test: MP3 fixture → MP3 output, duration ±50 ms, beep present at the expected time.
+- [x] Integration test: MP3 fixture → MP3 output, duration ±50 ms, beep present at the expected time.
 
 ### E10 — Integration & demo
 

@@ -24,6 +24,7 @@ from rw_engine.config import Settings
 from rw_engine.crypto import keys
 from rw_engine.crypto.field import FieldCipher
 from rw_engine.errors import ApiError, ErrorCode, error_body
+from rw_engine.pipeline.audio import AudioStage
 from rw_engine.pipeline.events import EventHub
 from rw_engine.pipeline.faces import FaceStage
 from rw_engine.pipeline.runner import JobRunner
@@ -67,7 +68,9 @@ def create_app(
 
     events_hub = EventHub()
     # The real face stage by default (E7.4); its models load on the first face job.
-    pipeline = pipeline or Pipeline(analyze_video=FaceStage.from_settings(settings))
+    pipeline = pipeline or Pipeline(
+        analyze_video=FaceStage.from_settings(settings), analyze_audio=AudioStage(settings)
+    )
     runner = JobRunner(db, settings, events_hub, clock=clock, pipeline=pipeline)
 
     @asynccontextmanager

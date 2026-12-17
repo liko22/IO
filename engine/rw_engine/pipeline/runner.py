@@ -68,6 +68,14 @@ def _stats_json(ctx: StageContext) -> str:
                 "video_frames": ctx.stats[FAIL_CLOSED_VIDEO_FRAMES],
                 "audio_segments": ctx.stats[FAIL_CLOSED_AUDIO_SEGMENTS],
             },
+            "audio": {
+                "segments": ctx.stats["beep_segments"],
+                "beep_ms": ctx.stats["beep_ms"],
+                "fail_closed_audio": bool(ctx.stats["fail_closed_audio"]),
+                "words": {
+                    k.removeprefix("words_"): v for k, v in ctx.stats.items() if k.startswith("words_")
+                },
+            },
             "faces": {
                 "tracks": ctx.stats[FACE_TRACKS],
                 "masked_tracks": ctx.stats[MASKED_TRACKS],

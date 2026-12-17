@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     # Job progress (TODO.md E6.3): written to the DB and pushed over /ws/events at most this often
     # (and at every stage change). 500 ms keeps a progress bar smooth without a write per frame.
     progress_interval_ms: int = Field(default=500, ge=0)
+    # Speech masking (E9). Unreliable ASR words are also masked.
+    asr_model: Literal["small", "medium"] = "small"
+    asr_min_probability: float = Field(default=0.3, ge=0, le=1)
+    beep_margin_ms: int = Field(default=100, ge=80, le=120)
     # Face detection (TODO.md E7.1, D9): SCRFD det_10g. 640 is the model's training input size.
     # Frames above 1080p are first downscaled to this longest side (4K tiling is backlog B14).
     face_det_input: int = Field(default=640, ge=160, le=1920, multiple_of=32)
