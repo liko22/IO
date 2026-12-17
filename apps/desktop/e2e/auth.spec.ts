@@ -121,11 +121,13 @@ test('first run → admin with TOTP → creates an OPERATOR → OPERATOR first l
     // Start from "nothing focused", like a freshly opened page.
     await page.evaluate(() => {
       const doc = (
-        globalThis as unknown as { document: { activeElement: { blur(): void } | null } }
+        globalThis as unknown as {
+          document: { activeElement: { blur(): void } | null; body: HTMLElement };
+        }
       ).document;
       doc.activeElement?.blur();
-      (doc as Document & { body: HTMLElement }).body.tabIndex = -1;
-      (doc as Document & { body: HTMLElement }).body.focus();
+      doc.body.tabIndex = -1;
+      doc.body.focus();
     });
     const order: [role: 'link' | 'button', name: string][] = [
       ['link', 'Przejdź do treści'],
