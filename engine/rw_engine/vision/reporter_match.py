@@ -71,17 +71,26 @@ def select_samples(frames: list[Sample]) -> list[Scores]:
 
 
 def visible_ranges(frames: list[Sample], rid: int, threshold: float) -> list[tuple[int, int]]:
-    """Only interpolate between confirmed observations. A sustained mismatch ends the exemption."""
+    """Exempt confirmed reporter intervals; end only after a sustained ID-switch signal.
+
+    Track-level acceptance uses T_match. The per-observation guard is deliberately more
+    tolerant (T_match - 0.1), as specified in TODO.md E8.2. A short low-confidence or
+    low-similarity interruption is bridged; a mismatch lasting 500 ms ends the exemption
+    at the first mismatching observation and for the rest of the track.
+    """
     ranges: list[tuple[int, int]] = []
-    failed_since = None
+    failed_since: int | None = None
+    switch_threshold = max(0.0, threshold - MARGIN)
     for frame in frames:
         if failed_since is not None and frame.time - failed_since >= SWITCH_MS:
             break
-        if winner(frame.scores, threshold) != rid:
+        if winner(frame.scores, switch_threshold) != rid:
             if failed_since is None:
                 failed_since = frame.time
             continue
-        if ranges and failed_since is None and frame.time - ranges[-1][1] < SWITCH_MS:
+        if ranges and frame.time - ranges[-1][1] <= SWITCH_MS:
+            # The mismatch did not persist for the full guard interval: keep one
+            # continuous exemption instead of briefly blurring the reporter.
             ranges[-1] = (ranges[-1][0], frame.time)
         else:
             ranges.append((frame.time, frame.time))
