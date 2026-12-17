@@ -30,7 +30,14 @@ def run(path: Path, tmp_path: Path, stage: AudioStage) -> tuple[Path, StageConte
 
 class Stub:
     def transcribe(self, track: AudioTrack, language: str) -> Transcript:
-        return Transcript([Word("Anna", 300, 800, 0.99, "pl")], [], "pl")
+        return Transcript(
+            [
+                Word("Anna", 300, 500, 0.99, "pl"),
+                Word("Kowalska", 500, 800, 0.99, "pl"),
+            ],
+            [],
+            "pl",
+        )
 
 
 @pytest.mark.parametrize("failure", [False, True])
