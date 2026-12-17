@@ -13,7 +13,7 @@ const SETUP = {
   // Shaped like segno's svg_inline output: no xmlns, no size.
   qr_svg: '<svg viewBox="0 0 37 37" class="segno"><path stroke="#000" d="M4 4.5h7"/></svg>',
   manual_key: KEY,
-  uri: `otpauth://totp/RW%20Anonimizator:jan?secret=${KEY}&issuer=RW%20Anonimizator`,
+  uri: `otpauth://totp/RW%20Pseudonimizator:jan?secret=${KEY}&issuer=RW%20Pseudonimizator`,
 };
 const CODES = Array.from({ length: 10 }, (_, i) => `ABCD-EFGH-JK${String(i).padStart(2, '0')}`);
 
@@ -94,8 +94,8 @@ it('setup: after confirming, recovery codes must be acknowledged before the app 
     kind: 'recoveryCodes',
     title: 'Zapisz kody zapasowe',
     filterName: 'Plik tekstowy',
-    defaultName: 'rw-anonimizator-kody-zapasowe.txt',
-    content: `RW Anonimizator: kody zapasowe konta jan. Każdy kod działa tylko raz.\n\n${CODES.join('\n')}\n`,
+    defaultName: 'rw-pseudonimizator-kody-zapasowe.txt',
+    content: `RW Pseudonimizator: kody zapasowe konta jan. Każdy kod działa tylko raz.\n\n${CODES.join('\n')}\n`,
   });
   expect(await screen.findByRole('status')).toHaveTextContent('Zapisano plik: C:\\Dane\\kody.txt');
 
