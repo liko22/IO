@@ -119,7 +119,9 @@ test('first run → admin with TOTP → creates an OPERATOR → OPERATOR first l
 
     // 2. Navigation by keyboard, in order (moved here from E1.2).
     // Start from "nothing focused", like a freshly opened page.
-    await page.locator('body').evaluate((body) => body.setAttribute('tabindex', '-1'));
+    await page.locator('body').evaluate((body: HTMLElement) => {
+      body.tabIndex = -1;
+    });
     await page.locator('body').focus();
     const order: [role: 'link' | 'button', name: string][] = [
       ['link', 'Przejdź do treści'],
