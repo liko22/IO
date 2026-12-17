@@ -1,7 +1,7 @@
 [project]
 name = "rw-engine"
 version = "0.1.0"
-description = "RW Anonimizator - local processing engine (pseudonymisation of video and audio)"
+description = "RW Pseudonimizator - local processing engine (pseudonymisation of video and audio)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.1",

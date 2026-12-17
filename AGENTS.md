@@ -1,4 +1,4 @@
-# AGENTS.md — RW Anonimizator
+# AGENTS.md — RW Pseudonimizator
 
 Rules for every AI coding agent working in this repository. Read this file fully before your first
 change in a session. It is short on purpose: every line here is a rule you follow.
@@ -20,7 +20,7 @@ built in weekly milestones by one human reviewer working with sequential AI agen
    **Decisions** table. Decisions there override everything below them.
 2. **This file**: how to work, and the non-negotiable rules.
 3. **`docs/`**: specs written during the project (`INPUT_SPEC.md`, `SECURITY.md`, `LICENSES.md`, …).
-4. **`C:\Users\niko1\Desktop\io-projekt2\PLAN_AGENTA_ReportersWatch_Anonimizator.md`**: the long-term
+4. **`C:\Users\niko1\Desktop\io-projekt2\PLAN_AGENTA_ReportersWatch_Pseudonimizator.md`**: the long-term
    vision (Polish). Use it for intent and future direction. Where it conflicts with TODO.md Decisions,
    the Decisions win (e.g. blur vs pixelation, 3 roles vs 5, 1 photo vs 3).
 5. **`C:\Users\niko1\Desktop\io-projekt2\`**: an earlier implementation by another agent.

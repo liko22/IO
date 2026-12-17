@@ -1,4 +1,4 @@
-# RW Anonimizator
+# RW Pseudonimizator
 
 Desktopowa aplikacja do pseudonimizacji materiałów wideo i audio (MP4, MOV, MP3): rozmywa twarze
 i zagłusza sygnałem „beep” wypowiadane dane wrażliwe, pomijając zarejestrowanych reporterów.

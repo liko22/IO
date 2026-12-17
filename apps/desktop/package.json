@@ -1,8 +1,8 @@
 {
-  "name": "rw-anonimizator-desktop",
+  "name": "rw-pseudonimizator-desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "RW Anonimizator - desktopowa aplikacja do pseudonimizacji wideo i audio",
+  "description": "RW Pseudonimizator - desktopowa aplikacja do pseudonimizacji wideo i audio",
   "main": "./out/main/index.js",
   "packageManager": "pnpm@12.18.0",
   "type": "module",

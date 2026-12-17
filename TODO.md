@@ -1,4 +1,4 @@
-# TODO — RW Anonimizator
+# TODO — RW Pseudonimizator
 
 **Current milestone:** M1 "Foundations + first anonymization pass". **Deadline: Thu 17.12.2026.**
 **Feature freeze:** Thu 17.12 12:00. After that only fixes, the demo script and docs.
@@ -94,7 +94,7 @@ Monorepo layout (AGENTS.md §3), `.gitignore` (Python, Node, `models/files/`, `*
 - [x] The README quick-start commands match AGENTS.md §4.
 
 #### [x] E0.2 Engine skeleton · P0 · deps: E0.1
-`engine/` uv project (Python 3.12), `rw_engine` package, FastAPI app factory, `GET /health` → `{status, version}`. Typed settings (`pydantic-settings`, `RW_` prefix: data dir defaulting to `%LOCALAPPDATA%\RWAnonimizator`, port, token, log level, model dir). Structured logging with a redaction filter. CLI `rw-engine --port 0` binds to `127.0.0.1` and prints `{"port": N}` as JSON to stdout once it is ready. Bearer-token middleware (token read from env `RW_SESSION_TOKEN`, constant-time compare). Request body limit. ruff, mypy strict and pytest are configured as in AGENTS.md.
+`engine/` uv project (Python 3.12), `rw_engine` package, FastAPI app factory, `GET /health` → `{status, version}`. Typed settings (`pydantic-settings`, `RW_` prefix: data dir defaulting to `%LOCALAPPDATA%\RWPseudonimizator`, port, token, log level, model dir). Structured logging with a redaction filter. CLI `rw-engine --port 0` binds to `127.0.0.1` and prints `{"port": N}` as JSON to stdout once it is ready. Bearer-token middleware (token read from env `RW_SESSION_TOKEN`, constant-time compare). Request body limit. ruff, mypy strict and pytest are configured as in AGENTS.md.
 - [x] `uv run rw-engine --port 0` starts and prints its port. `/health` answers 200 with the token and 401 without it.
 - [x] Tests: health, auth middleware (missing/wrong/right token), settings load with Polish-diacritic paths.
 - [x] `ruff`, `ruff format --check` and `mypy` are clean.
@@ -149,11 +149,11 @@ Layout with a skip link, landmarks (`header`/`nav`/`main`), and navigation: **Im
 ### E2 — Database (milestone item 3)
 
 #### [x] E2.1 SQLCipher engine + key management · P0 · deps: E0.2
-`storage/db.py`: SQLAlchemy 2 engine on `sqlcipher3` with `PRAGMA key` (raw 256-bit hex key), `cipher_compatibility = 4`, `foreign_keys=ON`, WAL. Key management (`crypto/keys.py`): on first start, generate a random key and store it in `keyring` (service `RWAnonimizator`); after that, load it. Tests inject the key via settings and use an in-memory keyring backend. Field-level AES-256-GCM helper (`crypto/field.py`) whose key is derived through HKDF from a second keyring secret.
+`storage/db.py`: SQLAlchemy 2 engine on `sqlcipher3` with `PRAGMA key` (raw 256-bit hex key), `cipher_compatibility = 4`, `foreign_keys=ON`, WAL. Key management (`crypto/keys.py`): on first start, generate a random key and store it in `keyring` (service `RWPseudonimizator`); after that, load it. Tests inject the key via settings and use an in-memory keyring backend. Field-level AES-256-GCM helper (`crypto/field.py`) whose key is derived through HKDF from a second keyring secret.
 - [x] Test: the DB file does **not** start with `SQLite format 3` and contains no inserted plaintext marker string. *(checked in the main, WAL and SHM files)*
 - [x] Test: opening with a wrong key fails with a clear error code (`DB_KEY_INVALID`). *(also for an unencrypted SQLite file)*
 - [x] Test: field encryption round-trips, and a tampered ciphertext → exception. *(Hypothesis: any single bit flip; wrong AAD or key)*
-- Note: keyring service `RWAnonimizator`, entries `db-key` and `field-key` (64 hex chars each); `RW_DB_KEY`/`RW_FIELD_KEY` bypass the keyring. If the DB file exists but `db-key` is gone, the engine refuses with `DB_KEY_MISSING` instead of creating a new key. Losing the Credential Manager entries means losing the data, so a backup needs both the data folder and the keys; document this for admins with the installer (B13). Field blobs are `0x01 ‖ nonce(12) ‖ ct ‖ tag`, and callers must pass AAD = `"<table>.<column>:<row id>"`.
+- Note: keyring service `RWPseudonimizator`, entries `db-key` and `field-key` (64 hex chars each); `RW_DB_KEY`/`RW_FIELD_KEY` bypass the keyring. If the DB file exists but `db-key` is gone, the engine refuses with `DB_KEY_MISSING` instead of creating a new key. Losing the Credential Manager entries means losing the data, so a backup needs both the data folder and the keys; document this for admins with the installer (B13). Field blobs are `0x01 ‖ nonce(12) ‖ ct ‖ tag`, and callers must pass AAD = `"<table>.<column>:<row id>"`.
 
 #### [x] E2.2 Schema v1 + Alembic · P0 · deps: E2.1
 Alembic set up against SQLCipher. Migration `0001` creates: `users` (id, login unique case-insensitive, display_name, password_hash, role, is_active, must_change_password, totp_secret_enc, totp_enabled, totp_last_step, failed_attempts, locked_until, created_at, updated_at), `recovery_codes` (user_id, code_hash, used_at), `sessions` (token_hash, user_id, stage [`PASSWORD_OK`/`FULL`], created_at, last_seen_at, expires_at), `reporters` (id, display_name, created_by, created_at), `reporter_embeddings` (reporter_id, vector_enc, model_id, quality, created_at), `jobs` (id, created_by, source_path, status, settings_json, error_code, progress, stats_json, timestamps). The engine runs `alembic upgrade head` on startup.
@@ -247,7 +247,7 @@ Screens: first-run "Utwórz konto administratora", login, forced password change
 ### E4 — 2FA TOTP (milestone item 5)
 
 #### [x] E4.1 TOTP service · P0 · deps: E2.1
-`pyotp`: 160-bit random secret (base32), SHA-1, **6 digits**, 30 s step, accepted window ±1 step, **replay protection** (rejects a step ≤ `totp_last_step`). Provisioning URI `otpauth://totp/RW%20Anonimizator:<login>?secret=…&issuer=RW%20Anonimizator&digits=6&period=30`. The secret is stored only field-encrypted (E2.1).
+`pyotp`: 160-bit random secret (base32), SHA-1, **6 digits**, 30 s step, accepted window ±1 step, **replay protection** (rejects a step ≤ `totp_last_step`). Provisioning URI `otpauth://totp/RW%20Pseudonimizator:<login>?secret=…&issuer=RW%20Pseudonimizator&digits=6&period=30`. The secret is stored only field-encrypted (E2.1).
 - [x] Tests: RFC 6238 SHA-1 vectors (truncated to 6 digits), window edges, replay rejected, wrong code rejected. *(plus the exact URI string, also parsed back with pyotp; per-user sealing; Hypothesis. Checked that removing the replay filter, or setting the window to 0 or 2, makes tests fail.)*
 - Notes:
   - `auth/totp.py` is pure: the caller passes `now_s`.
@@ -278,7 +278,7 @@ Screens: first-run "Utwórz konto administratora", login, forced password change
 #### [x] E4.4 UI: enrollment + verification · P0 · deps: E4.2, E1.2
 Enrollment screen: QR image (inline SVG, `role="img"`, Polish `aria-label`), the manual key grouped in 4-character blocks with a copy button, a 6-digit input (`inputmode="numeric"`, `autocomplete="one-time-code"`), then the recovery-codes screen (copy/save to a .txt file via the native dialog, and "Zapisałem kody" confirmation required). Verification screen with a "Użyj kodu zapasowego" toggle.
 - [x] Playwright: enrollment completed using codes computed with `otpauth` from the manual key. *(two enrollments plus a TOTP verify login. The recovery codes are saved through a stubbed native dialog and the file is checked on disk; the clipboard copy is checked through main.)*
-- [ ] **(needs human)** The QR scans in Google/Microsoft Authenticator on a real phone, the shown code logs in, and the account label reads "RW Anonimizator (login)". *(Partly verified by the agent: a screenshot of the real enrollment screen decodes with zxing-cpp to `otpauth://totp/RW%20Anonimizator:admin?…&issuer=RW%20Anonimizator`.)*
+- [ ] **(needs human)** The QR scans in Google/Microsoft Authenticator on a real phone, the shown code logs in, and the account label reads "RW Pseudonimizator (login)". *(Partly verified by the agent: a screenshot of the real enrollment screen decodes with zxing-cpp to `otpauth://totp/RW%20Pseudonimizator:admin?…&issuer=RW%20Pseudonimizator`.)*
 - Notes:
   - **Deviation from the spec:** the QR is an `<img>` with a `data:` URL, not inline SVG, so no engine markup is ever inserted into the DOM; it has a Polish `alt`. segno's inline SVG has no `xmlns`, so the renderer adds it (`svgDataUrl`). Without it the image doesn't render, which the E2E caught.
   - New IPC: `clipboard:write-text` and `dialog:save-text` (main picks `.txt`; ≤ 4 KB, strict schemas). See SECURITY.md.
@@ -649,7 +649,7 @@ Update `docs/DEVIATIONS.md` (what's done, what was simplified and why: D13, D14,
 - **B17** Replace non-commercial weights (SCRFD/ArcFace) with permissively licensed ones if the project ever goes beyond the course.
 - **B18** UI styling and design pass (layout, visual hierarchy, icons, the timeline editor's look), plus a full WCAG 2.1 AA audit with NVDA (PLAN §5.10). Deferred by D17.
 - **B19** Engine startup failures (`DB_KEY_INVALID`, `DB_KEY_MISSING`, `KEYSTORE_UNAVAILABLE`) currently show as the generic "Nie udało się uruchomić silnika". Pass the code from the engine (e.g. a JSON error line on stdout) through the supervisor to the UI, with recovery advice.
-- **B20** Default data dir `%LOCALAPPDATA%\RWAnonimizator` is also used by the io-projekt2 reference app on this machine (its `rw.db` + `vault/`). Running both would make this app refuse to start with `DB_KEY_MISSING` (fail closed, nothing is overwritten). Decide whether to rename the folder (e.g. `RWAnonimizator2`) or document it.
+- **B20** Default data dir `%LOCALAPPDATA%\RWPseudonimizator` is also used by the io-projekt2 reference app on this machine (its `rw.db` + `vault/`). Running both would make this app refuse to start with `DB_KEY_MISSING` (fail closed, nothing is overwritten). Decide whether to rename the folder (e.g. `RWPseudonimizator2`) or document it.
 - **B23** Small-face recall: every frame is letterboxed to 640 px, so a 1080p frame is scaled to ⅓ and faces under ~30 px (crowds, wide shots) can be missed. Options: tiling (with B14), a larger `RW_FACE_DET_INPUT` (e.g. 960/1280, ~2–4× slower), or a second pass on the upper part of the frame. Measure the recall on a crowd fixture first.
 - **B24** Detector speed: tune `RW_ONNX_INTRA_OP_THREADS` per machine (8 was 25 % faster than ORT's default here), and consider batching frames or an INT8-quantized SCRFD.
 - **B25** Face analysis time: the analysis pass decodes and detects on every 2nd frame (~200 ms per detection), so a 30-min 25 fps clip takes ~75 min. Options: B24 thread tuning, detecting on a downscaled stream, batching, a smaller or quantized SCRFD (accuracy must be re-checked).

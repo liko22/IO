@@ -129,7 +129,7 @@ function createWindow(): BrowserWindow {
     minWidth: 960,
     minHeight: 640,
     show: false,
-    title: 'RW Anonimizator',
+    title: 'RW Pseudonimizator',
     webPreferences: secureWebPreferences(join(import.meta.dirname, '../preload/index.cjs')),
   });
   installNavigationGuards(win.webContents, isAllowedUrl);
