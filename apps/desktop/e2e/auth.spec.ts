@@ -121,9 +121,18 @@ test('first run → admin with TOTP → creates an OPERATOR → OPERATOR first l
     // Start from "nothing focused", like a freshly opened page.
     await page.evaluate(() => {
       const doc = (
-        globalThis as unknown as { document: { activeElement: { blur(): void } | null } }
+        globalThis as unknown as {
+          document: {
+            activeElement: { blur(): void } | null;
+            body: { tabIndex: number; focus(): void };
+          };
+        }
       ).document;
+      // The recovery-code button was just unmounted by navigation. Focus the document body
+      // explicitly so the next Tab starts at the first page link in every Electron runner.
       doc.activeElement?.blur();
+      doc.body.tabIndex = -1;
+      doc.body.focus();
     });
     const order: [role: 'link' | 'button', name: string][] = [
       ['link', 'Przejdź do treści'],
