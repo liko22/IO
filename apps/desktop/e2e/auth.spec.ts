@@ -124,6 +124,8 @@ test('first run → admin with TOTP → creates an OPERATOR → OPERATOR first l
         globalThis as unknown as { document: { activeElement: { blur(): void } | null } }
       ).document;
       doc.activeElement?.blur();
+      (doc as Document & { body: HTMLElement }).body.tabIndex = -1;
+      (doc as Document & { body: HTMLElement }).body.focus();
     });
     const order: [role: 'link' | 'button', name: string][] = [
       ['link', 'Przejdź do treści'],
